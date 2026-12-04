@@ -227,7 +227,15 @@ export interface MediaStudioPanelProps {
    * podcast feed, Ancient Pathways episode, or existing job) rather than blank.
    */
   navContext?: Record<string, unknown> | null;
+  /**
+   * Opens Chat with a beginner-friendly guided video prompt so the user can
+   * talk through a story/script/format and deploy straight into Media Studio.
+   */
+  onStartGuidedChat?: (starterPrompt: string) => void;
 }
+
+const GUIDED_MEDIA_CHAT_PROMPT =
+  'Help me plan and create a new video in Media Studio step by step. Ask me what the video is about, whether I want a Short (30-60s) or Long (5-12 min) format, and the vibe or style. Once we agree on the plan, create the Media Studio project for me directly from chat.';
 
 const DIRECTOR_PRESETS = [
   { label: '🏛️ Ancient Egypt', genre: 'historical_epic', prompt: 'Imhotep unrolls the Great Pyramid blueprints under the golden dusk of Giza as the stone masons raise the massive granite pillars.' },
@@ -237,7 +245,7 @@ const DIRECTOR_PRESETS = [
   { label: '🕵️ Film Noir', genre: 'noir_thriller', prompt: 'Detective Malone sits in a smoke-filled office in 1948 when a mysterious shadowed figure slips a blackmail envelope under the door.' },
 ];
 
-export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext }) => {
+export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext, onStartGuidedChat }) => {
   const [confirmDialog, confirm] = useConfirmDestructive();
   const [jobs, setJobs] = useState<MediaJob[]>([]);
   // Workspace Mode: 'director' | 'timeline' | 'stage' | 'router' | 'ap' | 'storyboard' | 'diagnostics'
@@ -6121,6 +6129,7 @@ ${shots.map((s, idx) => `
             aria-selected={activeWorkspace === 'director'}
             className={`ms-workspace-tab ${activeWorkspace === 'director' ? 'active' : ''}`}
             onClick={() => setActiveWorkspace('director')}
+            title="Start here — create videos, generate scripts & voiceovers, and review previews"
           >
             <span className="ms-tab-icon">🎬</span>
             <span className="ms-tab-name">Projects</span>
@@ -6137,6 +6146,7 @@ ${shots.map((s, idx) => `
                 loadStoryboardProjects();
               }
             }}
+            title="Break a story into visual shots, captions, and camera framing"
           >
             <span className="ms-tab-icon">🎨</span>
             <span className="ms-tab-name">Storyboard</span>
@@ -6148,6 +6158,7 @@ ${shots.map((s, idx) => `
             aria-selected={activeWorkspace === 'timeline'}
             className={`ms-workspace-tab ${activeWorkspace === 'timeline' ? 'active' : ''}`}
             onClick={() => setActiveWorkspace('timeline')}
+            title="Adjust clip timing, color grade, and export specific ranges"
           >
             <span className="ms-tab-icon">✂️</span>
             <span className="ms-tab-name">Timeline</span>
@@ -6158,6 +6169,7 @@ ${shots.map((s, idx) => `
             aria-selected={activeWorkspace === 'stage'}
             className={`ms-workspace-tab ${activeWorkspace === 'stage' ? 'active' : ''}`}
             onClick={() => setActiveWorkspace('stage')}
+            title="Preview multi-plane framing and lighting for animated scenes"
           >
             <span className="ms-tab-icon">🎭</span>
             <span className="ms-tab-name">Stage</span>
@@ -6174,6 +6186,7 @@ ${shots.map((s, idx) => `
                 loadMovieProjects();
               }
             }}
+            title="Choose which image or video engine generates visuals for each shot"
           >
             <span className="ms-tab-icon">⚡</span>
             <span className="ms-tab-name">Movie Router</span>
@@ -6189,6 +6202,7 @@ ${shots.map((s, idx) => `
                 openApSection();
               }
             }}
+            title="Ancient Pathways series episodes, scripts, and character tools"
           >
             <span className="ms-tab-icon">🏛️</span>
             <span className="ms-tab-name">Ancient Pathways</span>
@@ -6200,6 +6214,7 @@ ${shots.map((s, idx) => `
             aria-selected={activeWorkspace === 'diagnostics'}
             className={`ms-workspace-tab ${activeWorkspace === 'diagnostics' ? 'active' : ''}`}
             onClick={() => setActiveWorkspace('diagnostics')}
+            title="Check which video, audio, and image tools are installed and ready"
           >
             <span className="ms-tab-icon">🏥</span>
             <span className="ms-tab-name">Diagnostics</span>
@@ -6251,6 +6266,21 @@ ${shots.map((s, idx) => `
                   newVideoTitle.current?.scrollIntoView({ block: 'center', behavior: 'auto' });
                   newVideoTitle.current?.focus({ preventScroll: true });
                 }}>Start a new video</button>
+                {onStartGuidedChat && (
+                  <button
+                    type="button"
+                    className="ms-btn ms-btn--chat"
+                    onClick={() => onStartGuidedChat(GUIDED_MEDIA_CHAT_PROMPT)}
+                    title="Talk through your video idea in Chat and deploy it straight into Media Studio"
+                  >
+                    💬 Plan &amp; Create in Chat
+                  </button>
+                )}
+              </div>
+              <div className="ms-beginner-steps" aria-label="Video creation steps">
+                <span><strong>1.</strong> Pitch in Chat or type a title</span>
+                <span><strong>2.</strong> Draft script, voice &amp; scenes</span>
+                <span><strong>3.</strong> Preview &amp; approve to export</span>
               </div>
               <p className="ms-workflow-note">You review the result before approving. Uploading is a separate action.</p>
             </div>

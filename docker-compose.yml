@@ -24,6 +24,15 @@ services:
       - N8N_LOG_LEVEL=info
       - N8N_LOG_OUTPUT=console
       - N8N_WORKFLOW_HISTORY_ENABLED=true
+      # Local SQLite & execution optimization (prevents unbounded DB growth on desktop)
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+      - EXECUTIONS_DATA_PRUNE_MAX_COUNT=250
+      - EXECUTIONS_DATA_SAVE_ON_SUCCESS=none
+      - EXECUTIONS_DATA_SAVE_ON_ERROR=all
+      - EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS=false
+      - DB_SQLITE_VACUUM_ON_STARTUP=true
+      - N8N_CONCURRENCY_PRODUCTION_LIMIT=5
       # The Auth Guard Code nodes in every n8n-workflows/*.json read the shared
       # secret from process.env. n8n blocks container env access from Code nodes
       # unless this is explicitly false — with it blocked, every guard silently
@@ -33,6 +42,12 @@ services:
       # Shared secret used by HomeBot to authenticate webhook requests.
       # start.ps1 -Full sets this from the auto-generated webhook-secret file.
       - HOMEBOT_WEBHOOK_SECRET=${HOMEBOT_WEBHOOK_SECRET:-}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:5678/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
       
     volumes:
       # Persistent data

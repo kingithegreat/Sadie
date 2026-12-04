@@ -18,6 +18,7 @@ type SetupPath = 'local' | 'cloud' | null;
 // Subscription choices come first for people who already have an account.
 // Free API tiers precede paid-only API services for everyone else.
 const CLOUD_PROVIDERS: { id: CustomLLMConfig['provider']; name: string; freeHint?: string; signupUrl?: string; subscription?: boolean }[] = [
+  { id: 'antigravity', name: 'Gemini subscription', subscription: true },
   { id: 'codex', name: 'ChatGPT subscription', subscription: true },
   { id: 'claude-code', name: 'Claude subscription', subscription: true },
   // ── Free tier available — shown first ──
@@ -193,7 +194,7 @@ export default function FirstRunModal({
   const [cloudOk, setCloudOk] = useState<boolean | null>(null);
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionCliStatus['status'] | null>(null);
-  const isSubscriptionCli = cloudProvider === 'codex' || cloudProvider === 'claude-code';
+  const isSubscriptionCli = cloudProvider === 'codex' || cloudProvider === 'claude-code' || cloudProvider === 'antigravity';
   // Cloud means a service choice is prepared, never that its key was verified.
   // Local means a chat model was found in the service's installed inventory.
   const setupComplete =
@@ -898,9 +899,11 @@ export default function FirstRunModal({
               {isSubscriptionCli ? (
                 <div className="wizard-setup-section">
                   <p className="wizard-step-desc">
-                    {cloudProvider === 'codex'
-                      ? <>Uses ChatGPT plan limits through Codex. Install it with <code>npm install -g @openai/codex</code>, then sign in with <code>codex login</code>. Codex chat cannot use HomeBot tools.</>
-                      : <>Requires Claude Code access on a Pro, Max, Team, or Enterprise plan. <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener noreferrer">Install Claude Code</a>, then sign in with <code>claude auth login</code>.</>}
+                    {cloudProvider === 'antigravity'
+                      ? <>Uses Google AI Pro/Ultra plan limits through the Antigravity CLI (<code>agy</code>) — no API key required. Sign in once by running <code>agy</code> in a terminal, then check sign-in below.</>
+                      : cloudProvider === 'codex'
+                        ? <>Uses ChatGPT plan limits through Codex. Install it with <code>npm install -g @openai/codex</code>, then sign in with <code>codex login</code>. Codex chat cannot use HomeBot tools.</>
+                        : <>Requires Claude Code access on a Pro, Max, Team, or Enterprise plan. <a href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener noreferrer">Install Claude Code</a>, then sign in with <code>claude auth login</code>.</>}
                   </p>
                   <p className="wizard-step-desc">Check again after signing in. This check does not send a chat request.</p>
                 </div>

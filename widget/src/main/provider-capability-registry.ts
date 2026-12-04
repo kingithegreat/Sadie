@@ -34,6 +34,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   anthropic: 'Anthropic API',
   'claude-code': 'Claude subscription',
   codex: 'ChatGPT subscription',
+  antigravity: 'Gemini subscription',
   openai: 'OpenAI API',
   'google-ai-studio': 'Google AI Studio',
   'google-gemini': 'Google AI Studio',
@@ -50,7 +51,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 };
 
 /** Providers whose published account catalogue has no image/video generator. */
-const TEXT_ONLY_PROVIDERS = new Set(['anthropic', 'claude-code']);
+const TEXT_ONLY_PROVIDERS = new Set(['anthropic', 'claude-code', 'antigravity']);
 
 /** Providers known to host some media models, but not yet safely classified. */
 const UNVERIFIED_MEDIA_PROVIDERS = new Set([
@@ -151,7 +152,7 @@ function connectedProviders(settings: any): string[] {
     providers.add('google-ai-studio');
   }
   const cli = settings?.customLLM?.provider;
-  if (cli === 'claude-code' || cli === 'codex') providers.add(cli);
+  if (cli === 'claude-code' || cli === 'codex' || cli === 'antigravity') providers.add(cli);
   return Array.from(providers).sort();
 }
 
@@ -161,7 +162,7 @@ function plainAccount(provider: string, status: 'text-only' | 'unverified'): Med
     id: `account:${provider}`,
     provider,
     label,
-    connection: provider === 'claude-code' || provider === 'codex' ? 'subscription' : 'api-key',
+    connection: provider === 'claude-code' || provider === 'codex' || provider === 'antigravity' ? 'subscription' : 'api-key',
     source: 'declared',
     status,
     statusLabel: status === 'text-only'

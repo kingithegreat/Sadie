@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState, lazy, Suspense } from "react";
 import UpdateBanner from './components/UpdateBanner';
 import { debug as logDebug } from '../shared/logger';
-import { chatIdeaToJobInput } from '../shared/chat-idea';
+import { chatIdeaToJobInput, deriveIdeaTitle } from '../shared/chat-idea';
 import ChatInterface from "./components/ChatInterface";
 import { createEmptyComposerDraft, mergeComposerAttachments, type ComposerDraft,
   type ComposerAttachmentBatch, type ComposerAttachmentScope } from './components/InputBox';
@@ -1972,6 +1972,28 @@ const App: React.FC<AppProps> = ({ initialMessages }) => {
     }
   }, [addToast]);
 
+  // Turn a chat idea or assistant-drafted routine into an Automation Center draft.
+  const handleSendToAutomation = useCallback((message: ChatMessage) => {
+    const content = (message.content || '').trim();
+    if (!content) return;
+    setNavContext({
+      name: deriveIdeaTitle(content),
+      instructions: content,
+      description: 'Created from Chat',
+    });
+    setMode('automation');
+  }, []);
+
+  // Jump from Automation Center or Media Studio into Chat with a guided starter prompt.
+  const handleStartGuidedChat = useCallback((starterPrompt: string) => {
+    const trimmed = (starterPrompt || '').trim();
+    setMode('chat');
+    if (!trimmed) return;
+    setTimeout(() => {
+      void handleSendMessage(trimmed);
+    }, 100);
+  }, [handleSendMessage]);
+
   /**
    * Handle confirmation rejection
    */
@@ -2321,13 +2343,14 @@ const App: React.FC<AppProps> = ({ initialMessages }) => {
             onReact={handleReact}
             onEdit={handleEdit}
             onSendToMediaStudio={studioAvailable ? handleSendToMediaStudio : undefined}
+            onSendToAutomation={handleSendToAutomation}
             systemPrompt={conversationSystemPrompt}
             onUpdateSystemPrompt={updateConversationSystemPrompt}
           />
         </ErrorBoundary>
       ) : mode === 'automation' ? (
         <Suspense fallback={<div className="mode-loading">Loading...</div>}>
-          <AutomationCenter navContext={navContext} />
+          <AutomationCenter navContext={navContext} onStartGuidedChat={handleStartGuidedChat} />
         </Suspense>
       ) : mode === 'image' ? (
         <Suspense fallback={<div className="mode-loading">Loading...</div>}>
@@ -2360,7 +2383,7 @@ const App: React.FC<AppProps> = ({ initialMessages }) => {
         </Suspense>
       ) : ActiveModuleView ? (
         <Suspense fallback={<div className="mode-loading">Loading...</div>}>
-          <ActiveModuleView navContext={navContext} />
+          <ActiveModuleView navContext={navContext} onStartGuidedChat={handleStartGuidedChat} />
         </Suspense>
       ) : mode === 'modules' || isBundledModuleMode(mode) ? (
         <Suspense fallback={<div className="mode-loading">Loading...</div>}>

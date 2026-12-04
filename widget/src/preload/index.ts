@@ -479,7 +479,7 @@ const electronAPI: ElectronAPI = {
     return await ipcRenderer.invoke(ALLOWED_CHANNELS.LIST_CUSTOM_MODELS, config);
   },
 
-  checkSubscriptionCli: async (provider: 'codex' | 'claude-code') => {
+  checkSubscriptionCli: async (provider: 'codex' | 'claude-code' | 'antigravity') => {
     return await ipcRenderer.invoke(ALLOWED_CHANNELS.CHECK_SUBSCRIPTION_CLI, provider);
   },
 

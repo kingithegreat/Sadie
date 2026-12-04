@@ -21,6 +21,15 @@ if (-not $Full) {
     $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
     $widgetDir = Join-Path $scriptDir "widget"
 
+    # Ensure user-scoped portable Node.js / Git installs are reachable
+    $userNode = Join-Path $env:LOCALAPPDATA "Programs\nodejs"
+    $userGit = Join-Path $env:LOCALAPPDATA "Programs\Git\cmd"
+    foreach ($dir in @($userNode, $userGit)) {
+        if ((Test-Path $dir) -and ($env:Path -notlike "*$dir*")) {
+            $env:Path = "$dir;$env:Path"
+        }
+    }
+
     # Kill any existing Electron processes
     Get-Process -Name electron -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
@@ -28,7 +37,7 @@ if (-not $Full) {
     Write-Host "Working directory: $widgetDir" -ForegroundColor Gray
 
     Set-Location $widgetDir
-    npm start
+    npm.cmd start
     exit $LASTEXITCODE
 }
 

@@ -504,7 +504,7 @@ export function registerIpcHandlers(mainWindow?: BrowserWindow): void {
   });
 
   ipcMain.handle('homebot:check-subscription-cli', async (_event, provider) => {
-    if (provider !== 'codex' && provider !== 'claude-code') return { status: 'unknown' };
+    if (provider !== 'codex' && provider !== 'claude-code' && provider !== 'antigravity') return { status: 'unknown' };
     return checkSubscriptionCliStatus(provider);
   });
 
@@ -521,8 +521,8 @@ export function registerIpcHandlers(mainWindow?: BrowserWindow): void {
       // executable, not a URL, and would fail the protocol check below.
       // fetchAvailableCustomModels already special-cases it; this guard ran
       // first and rejected Connect with "API URL is required".
-      // codex is the same shape as claude-code: a CLI, not an endpoint.
-      if (payload?.provider !== 'claude-code' && payload?.provider !== 'codex') {
+      // codex and antigravity are the same shape as claude-code: a CLI, not an endpoint.
+      if (payload?.provider !== 'claude-code' && payload?.provider !== 'codex' && payload?.provider !== 'antigravity') {
         if (!payload?.apiUrl) {
           return { success: false, error: 'API URL is required' };
         }
@@ -2268,7 +2268,11 @@ ${buildImproveUserPrompt(draft)}`,
         console.log('[Automation] n8n workflow deployed:', wf.webhookUrl);
       } catch (err: any) {
         console.error('[Automation] n8n deploy failed:', err);
-        error = `n8n deploy failed: ${err?.message || err}. Automation created without n8n — will use local tools.`;
+        const rawErr = String(err?.message || err);
+        const needsApiKey = /ENOENT|docker/i.test(rawErr);
+        error = needsApiKey
+          ? 'Automation saved (using HomeBot\'s built-in AI tools). To auto-deploy workflows to n8n without Docker, add a free local n8n API key in Settings → n8n.'
+          : `n8n deploy failed: ${rawErr}. Automation created without n8n — will use local tools.`;
       }
     }
 
@@ -2361,31 +2365,32 @@ ${buildImproveUserPrompt(draft)}`,
     /** Set when an intended n8n run silently became a local one. */
     let deployNote: string | undefined;
 
-    // Auto-deploy to n8n if no webhook URL yet and n8n is reachable
+    // Auto-deploy to n8n only when the user has configured an n8n API key
+    // (or explicitly linked a webhook). Local automations without an n8n API key
+    // should run cleanly on HomeBot's local/cloud AI engine without failing on
+    // missing Docker CLI or prepending a misleading "n8n not reachable" warning.
     if (!auto.n8nWebhookUrl) {
-      try {
-        const settings = getSettings();
-        const n8nBase = settings.n8nUrl || 'http://localhost:5678';
-        const healthRes = await axios.get(`${n8nBase.replace(/\/$/, '')}/healthz`, { timeout: 3000 });
-        if (healthRes.status >= 200 && healthRes.status < 300) {
-          console.log(`[Automation] n8n online — auto-deploying workflow for "${auto.name}"`);
-          const wf = await createAndActivateWorkflow({ automationName: auto.name, instructions: auto.instructions });
-          auto.n8nWebhookUrl = wf.webhookUrl;
-          auto.n8nWorkflowId = wf.id;
-          const automations = readAutomations();
-          const idx = automations.findIndex((a: any) => a.id === auto.id);
-          if (idx !== -1) { automations[idx] = auto; writeAutomations(automations); }
-          console.log(`[Automation] Auto-deployed n8n workflow: ${wf.webhookUrl}`);
+      const settings = getSettings();
+      const hasN8nApiKey = Boolean((settings as any).n8nApiKey?.trim());
+      if (hasN8nApiKey) {
+        try {
+          const n8nBase = settings.n8nUrl || 'http://localhost:5678';
+          const healthRes = await axios.get(`${n8nBase.replace(/\/$/, '')}/healthz`, { timeout: 3000 });
+          if (healthRes.status >= 200 && healthRes.status < 300) {
+            console.log(`[Automation] n8n online — auto-deploying workflow for "${auto.name}"`);
+            const wf = await createAndActivateWorkflow({ automationName: auto.name, instructions: auto.instructions });
+            auto.n8nWebhookUrl = wf.webhookUrl;
+            auto.n8nWorkflowId = wf.id;
+            const automations = readAutomations();
+            const idx = automations.findIndex((a: any) => a.id === auto.id);
+            if (idx !== -1) { automations[idx] = auto; writeAutomations(automations); }
+            console.log(`[Automation] Auto-deployed n8n workflow: ${wf.webhookUrl}`);
+          }
+        } catch (err: any) {
+          console.warn('[Automation] n8n auto-deploy failed, running locally:', err?.message || err);
+          deployNote =
+            `n8n auto-deploy did not complete (${err?.message || err}), so this ran on HomeBot's AI engine instead.`;
         }
-      } catch (err: any) {
-        // Falling back to local tools is the right behaviour; doing it in
-        // silence was not. The card shows an n8n badge and the run reads as a
-        // normal success, so without this line the user has no way to learn
-        // that the automation they believe is running through n8n is not.
-        console.warn('[Automation] n8n auto-deploy failed, running locally:', err?.message || err);
-        deployNote =
-          `n8n was not reachable, so this ran on HomeBot's local tools instead ` +
-          `(${err?.message || err}).`;
       }
     }
 
