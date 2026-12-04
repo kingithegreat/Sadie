@@ -1868,7 +1868,11 @@ export function detectToolCategories(message: string): string[] {
   // on a local model the request routed to 'communication' (from "email") and
   // the automation tool was never offered. It worked only if the user happened
   // to say "schedule".
-  if (/\b(automat(e|ion|ions|ed)|workflow|recurring|every (morning|day|hour|week)|daily|routine)\b/.test(m)) cats.add('utility');
+  if (/\b(automat(e|ion|ions|ed)|workflow|workflows|n8n|recurring|every (morning|day|hour|week)|daily|routine)\b/.test(m)
+    || /automation\s*center/.test(m)) {
+    cats.add('utility');
+    cats.add('system');
+  }
   // Media Studio — the video pipeline. Kept as its own category rather than
   // folded into 'utility', which is already overloaded enough that 20+ tools
   // contend for four slots.
@@ -1876,9 +1880,12 @@ export function detectToolCategories(message: string): string[] {
   // every mention of social media. Naming the panel is the most direct way a
   // user can ask for it, and it routed to 'web' — on the word "research" —
   // which offered no media tool at all.
-  if (/\b(video|videos|youtube|shorts?|script|scripts|channel|episode|thumbnail|narration|captions?|voice-?over|render|publish|upload|story-?boards?|animatics?|shots?|scenes?|framing)\b/.test(m)
+  if (/\b(video|videos|movie|movies|youtube|shorts?|reels?|tiktok|script|scripts|channel|episode|thumbnail|narration|captions?|voice-?over|render|publish|upload|story-?boards?|animatics?|shots?|scenes?|framing|podcast)\b/.test(m)
     || /media\s*studio/.test(m)
-    || /story\s*board/.test(m)) cats.add('media');
+    || /story\s*board/.test(m)) {
+    cats.add('media');
+    cats.add('system');
+  }
   if (/\b(process|task\s*manager|kill|cpu|ram|memory\s*usage)\b/.test(m)) cats.add('system');
   // Arithmetic produced NO category at all, so a turn asking one went out with
   // no tools and the model did the sum in its head — which is exactly where a
@@ -2196,14 +2203,28 @@ export async function streamFromLLM(
   const settings = await getSettings();
   const hasDocuments = options?.hasDocuments ?? false;
   const skipToolsForGreeting = isSimpleGreeting(message);
-  const intentCategories = detectToolCategories(message);
+  const recentHistory = getHistory(conversationId).slice(-6);
+  const intentCategorySet = new Set(detectToolCategories(message));
+  // Multi-turn guided builders: when the last few turns were planning an
+  // automation or Media Studio project, a short confirmation like "yes, deploy it"
+  // or "looks good, make it" carries none of those keywords — keep the builder
+  // tools available so the user can actually deploy straight from chat.
+  const recentBuilderText = recentHistory.slice(-4).map(m => m.content || '').join('\n');
+  if (/\b(automat(e|ion|ions)|workflow|n8n|automation\s*center)\b/i.test(recentBuilderText)) {
+    intentCategorySet.add('utility');
+    intentCategorySet.add('system');
+  }
+  if (/\b(media\s*studio|story-?board|video\s*(idea|project|job|script)|short\s*video|movie)\b/i.test(recentBuilderText)) {
+    intentCategorySet.add('media');
+    intentCategorySet.add('system');
+  }
+  const intentCategories = Array.from(intentCategorySet);
   // Did a link appear recently? "Summarise that" carries no URL of its own, and
   // judging each message in isolation is what made a follow-up impossible —
   // the link was one turn back, so the model was handed no tools and had to
   // improvise. Only the last few turns: a URL from twenty messages ago is not
   // what "that page" means.
-  const contextHasUrl = getHistory(conversationId)
-    .slice(-6)
+  const contextHasUrl = recentHistory
     .some(m => /\bhttps?:\/\/\S+/i.test(m.content || ''));
   const shouldOfferTools = currentWorkspace()?.mode !== 'inline-draft' && !skipToolsForGreeting
     // The phrase gate alone missed whole categories — "make me a short video"
@@ -2344,6 +2365,7 @@ export async function streamFromLLM(
       // anthropic is now included following the Anthropic tool calling implementation
       const providerSupportsTools = customConfig.provider === 'openai'
         || customConfig.provider === 'anthropic'
+        || customConfig.provider === 'antigravity'
         || customConfig.provider === 'openrouter'
         || customConfig.provider === 'cerebras'
         || customConfig.provider === 'groq'

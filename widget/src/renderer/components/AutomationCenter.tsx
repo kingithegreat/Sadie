@@ -91,9 +91,17 @@ export interface AutomationCenterProps {
    * over richer context later without changing this signature.
    */
   navContext?: Record<string, unknown> | null;
+  /**
+   * Opens Chat with a beginner-friendly guided automation prompt so the user
+   * can talk through what they want and let HomeBot build & deploy it directly.
+   */
+  onStartGuidedChat?: (starterPrompt: string) => void;
 }
 
-export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }) => {
+const GUIDED_AUTOMATION_CHAT_PROMPT =
+  'Help me build a new automation step by step. Ask me what I want it to do and when it should run (on demand, on a schedule, or when a file arrives). Keep it simple, confirm the plan with me, and then create and test it for me right from chat.';
+
+export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext, onStartGuidedChat }) => {
   const [automations, setAutomations] = useState<SavedAutomation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -135,6 +143,7 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
   const [formUseN8n, setFormUseN8n] = useState(false);
   const [deploying, setDeploying] = useState(false);
   const [n8nOnline, setN8nOnline] = useState(false);
+  const [n8nApiReady, setN8nApiReady] = useState(false);
   const [n8nBase, setN8nBase] = useState('http://localhost:5678');
   const [upgradePrompt, setUpgradePrompt] = useState<UpgradePrompt | null>(null);
   const [isPro, setIsPro] = useState(true); // assume unlocked until status resolves
@@ -189,6 +198,7 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
     window.electron?.getSettings?.().then((s: any) => {
       const url = (s?.n8nUrl || '').trim().replace(/\/+$/, '');
       if (url) setN8nBase(url);
+      setN8nApiReady(Boolean((s?.n8nApiKey || '').trim()));
     }).catch(() => {});
   }, []);
 
@@ -415,15 +425,30 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
     setFormInstructions(tpl.instructions);
     setFormTrigger(tpl.trigger);
     if (tpl.scheduleMinutes) setFormSchedule(tpl.scheduleMinutes);
-    setFormUseN8n(n8nOnline);
+    // Only default to n8n auto-deploy when n8n is online AND its API key is ready;
+    // otherwise local HomeBot AI runs immediately with zero setup errors.
+    setFormUseN8n(n8nOnline && n8nApiReady);
     setFormN8nUrl('');
-  }, [n8nOnline]);
+    setIsCreating(true);
+  }, [n8nOnline, n8nApiReady]);
 
   return (
     <div className="automation-center">
       <header className="automation-header">
         <h1>Automation Center</h1>
-        <p>Create reusable workflows that chain HomeBot's tools together</p>
+        <p>Automate everyday tasks in plain English — build one here or talk it through in Chat</p>
+        <div className="automation-engine-strip" role="status" aria-label="Automation engine status">
+          <span className="engine-pill engine-pill--ready">● HomeBot AI: Ready</span>
+          {n8nOnline ? (
+            <span className={`engine-pill ${n8nApiReady ? 'engine-pill--ready' : 'engine-pill--info'}`}>
+              {n8nApiReady
+                ? '● n8n: Online & API Ready'
+                : '● n8n: Online (add local API key in Settings for 1-click n8n deploy)'}
+            </span>
+          ) : (
+            <span className="engine-pill engine-pill--muted">○ n8n: Optional (local automations work without it)</span>
+          )}
+        </div>
       </header>
 
       {!isPro && (
@@ -492,6 +517,16 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
         >
           {isCreating ? '✕ Cancel' : '+ New Automation'}
         </button>
+        {onStartGuidedChat && (
+          <button
+            type="button"
+            className="btn-chat-builder"
+            onClick={() => onStartGuidedChat(GUIDED_AUTOMATION_CHAT_PROMPT)}
+            title="Talk through an automation in plain English and deploy it straight from Chat"
+          >
+            💬 Build with Chat
+          </button>
+        )}
         <button
           className="btn-secondary"
           onClick={loadAutomations}
@@ -651,8 +686,10 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
             </label>
             <span className="form-hint">
               {formUseN8n
-                ? 'HomeBot will create an n8n workflow automatically and run this automation through it.'
-                : 'Runs using HomeBot\'s local AI tools (no n8n required).'}
+                ? (n8nOnline && !n8nApiReady
+                  ? 'Tip: n8n is online, but auto-deploy without Docker needs a free local n8n API key in Settings → n8n (or paste a webhook URL below).'
+                  : 'HomeBot will create an n8n workflow automatically and run this automation through it.')
+                : 'Recommended for beginners — runs immediately with HomeBot\'s built-in AI tools (no n8n setup needed).'}
             </span>
           </div>
 
@@ -701,8 +738,68 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
           <div className="automation-loading">Loading automations...</div>
         ) : automations.length === 0 ? (
           <div className="automation-empty">
-            <p>No automations yet.</p>
-            <p>Create your first automation to chain HomeBot's tools into reusable workflows.</p>
+            <p className="automation-empty-title">No automations yet.</p>
+            <p className="automation-empty-sub">Describe any routine in plain English — HomeBot handles the steps for you.</p>
+            <div className="automation-beginner-steps" aria-label="How automations work">
+              <div className="beginner-step-card">
+                <span className="beginner-step-num">1</span>
+                <div>
+                  <strong>Pick an idea</strong>
+                  <span>Talk it through in Chat or click any starter template below.</span>
+                </div>
+              </div>
+              <div className="beginner-step-card">
+                <span className="beginner-step-num">2</span>
+                <div>
+                  <strong>Choose when it runs</strong>
+                  <span>Manual button, on a schedule, or when a file lands in a folder.</span>
+                </div>
+              </div>
+              <div className="beginner-step-card">
+                <span className="beginner-step-num">3</span>
+                <div>
+                  <strong>Test &amp; deploy</strong>
+                  <span>Click ▶ to test anytime — works out of the box with HomeBot AI.</span>
+                </div>
+              </div>
+            </div>
+            <div className="automation-empty-cta">
+              {onStartGuidedChat && (
+                <button
+                  type="button"
+                  className="btn-chat-builder"
+                  onClick={() => onStartGuidedChat(GUIDED_AUTOMATION_CHAT_PROMPT)}
+                >
+                  💬 Talk through an automation in Chat
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setIsCreating(true)}
+              >
+                + Build manually
+              </button>
+            </div>
+            <div className="automation-quick-starters">
+              <p className="template-section-label">Or start in 1 click from a ready-made template:</p>
+              <div className="template-grid">
+                {TEMPLATE_AUTOMATIONS.slice(0, 4).map(tpl => (
+                  <button
+                    key={tpl.name}
+                    type="button"
+                    className="template-card"
+                    onClick={() => applyTemplate(tpl)}
+                  >
+                    <span className="template-card-icon">{tpl.icon}</span>
+                    <span>
+                      <span className="template-card-name">{tpl.name}</span>
+                      <span className="template-card-desc">{tpl.description}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         ) : (
           automations.map(auto => (
