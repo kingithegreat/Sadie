@@ -3,12 +3,14 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { SubscriptionCliStatus } from '../shared/types';
 
-type SubscriptionProvider = 'codex' | 'claude-code';
+type SubscriptionProvider = 'codex' | 'claude-code' | 'antigravity';
 
 function findOnPath(provider: SubscriptionProvider): string | null {
   const names = provider === 'codex'
     ? (process.platform === 'win32' ? ['codex.cmd', 'codex.exe'] : ['codex'])
-    : (process.platform === 'win32' ? ['claude.exe', 'claude.cmd'] : ['claude']);
+    : provider === 'antigravity'
+      ? (process.platform === 'win32' ? ['agy.exe', 'agy.cmd'] : ['agy'])
+      : (process.platform === 'win32' ? ['claude.exe', 'claude.cmd'] : ['claude']);
   for (const dir of (process.env.PATH || '').split(path.delimiter)) {
     if (!dir) continue;
     for (const name of names) {
@@ -16,10 +18,14 @@ function findOnPath(provider: SubscriptionProvider): string | null {
       try { if (fs.statSync(candidate).isFile()) return candidate; } catch { /* next candidate */ }
     }
   }
+  if (provider === 'antigravity' && process.platform === 'win32' && process.env.LOCALAPPDATA) {
+    const fallback = path.join(process.env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe');
+    try { if (fs.statSync(fallback).isFile()) return fallback; } catch { /* not installed there */ }
+  }
   return null;
 }
 
-function runStatus(bin: string, args: string[]): Promise<{ code: number | null; output: string } | null> {
+function runStatus(bin: string, args: string[], timeoutMs = 8000): Promise<{ code: number | null; output: string } | null> {
   return new Promise(resolve => {
     const child = spawn(bin, args, {
       windowsHide: true,
@@ -39,7 +45,7 @@ function runStatus(bin: string, args: string[]): Promise<{ code: number | null; 
     child.stderr?.on('data', collect);
     child.on('error', () => finish(null));
     child.on('close', code => finish({ code, output }));
-    const timer = setTimeout(() => { child.kill(); finish(null); }, 8000);
+    const timer = setTimeout(() => { child.kill(); finish(null); }, timeoutMs);
     timer.unref?.();
   });
 }
@@ -57,6 +63,12 @@ export function classifySubscriptionStatus(
     return { status: 'unknown' };
   }
 
+  if (provider === 'antigravity') {
+    if (/\bgemini-[a-z0-9.-]+/i.test(result.output)) return { status: 'ready' };
+    if (/not.*(logged|signed)\s*in|auth(entication)?\s+required/i.test(result.output)) return { status: 'signed-out' };
+    return { status: 'unknown' };
+  }
+
   try {
     const info = JSON.parse(result.output);
     if (info.loggedIn !== true) return { status: 'signed-out' };
@@ -71,5 +83,8 @@ export function classifySubscriptionStatus(
 export async function checkSubscriptionCliStatus(provider: SubscriptionProvider): Promise<SubscriptionCliStatus> {
   const bin = findOnPath(provider);
   if (!bin) return { status: 'missing' };
+  if (provider === 'antigravity') {
+    return classifySubscriptionStatus(provider, await runStatus(bin, ['models'], 15000));
+  }
   return classifySubscriptionStatus(provider, await runStatus(bin, provider === 'codex' ? ['login', 'status'] : ['auth', 'status']));
 }

@@ -52,6 +52,7 @@ interface BackendBadgeProps {
 
 interface HeaderConnectionProps {
   connectionStatus: ConnectionStatus;
+  activeCloudLabel?: string | null;
 }
 
 interface HeaderModelProps {
@@ -259,13 +260,20 @@ const getStatusClass = (status: 'online' | 'offline' | 'checking') => {
   }
 };
 
-const HeaderConnection: React.FC<HeaderConnectionProps> = ({ connectionStatus }) => (
+const HeaderConnection: React.FC<HeaderConnectionProps> = ({ connectionStatus, activeCloudLabel }) => (
   <div className="header-connection">
     <div className="status-bar-inline">
-      <div className="status-item" aria-label={`Ollama: ${connectionStatus.ollama}`}>
-        <span className={`status-dot ${getStatusClass(connectionStatus.ollama)}`} role="status" />
-        <span>Ollama</span>
-      </div>
+      {activeCloudLabel ? (
+        <div className="status-item" aria-label={`${activeCloudLabel}: ready`} title={`Using ${activeCloudLabel} (no local Ollama required)`}>
+          <span className="status-dot connected" role="status" />
+          <span>{activeCloudLabel}</span>
+        </div>
+      ) : (
+        <div className="status-item" aria-label={`Ollama: ${connectionStatus.ollama}`}>
+          <span className={`status-dot ${getStatusClass(connectionStatus.ollama)}`} role="status" />
+          <span>Ollama</span>
+        </div>
+      )}
       <div className="status-item" aria-label={`n8n: ${connectionStatus.n8n}`}>
         <span className={`status-dot ${getStatusClass(connectionStatus.n8n)}`} role="status" />
         <span>n8n</span>
@@ -463,6 +471,17 @@ const StatusIndicator: React.FC<StatusIndicatorProps> = ({
     window.dispatchEvent(new CustomEvent('homebot:uncensored-mode-changed', { detail: newValue }));
   };
 
+  const usingCloudProvider = Boolean(useCustomLLM && customLLM?.enabled && !uncensoredMode);
+  const activeCloudLabel = !usingCloudProvider
+    ? null
+    : customLLM?.provider === 'antigravity'
+      ? 'Gemini Ultra'
+      : customLLM?.provider === 'claude-code'
+        ? 'Claude Sub'
+        : customLLM?.provider === 'codex'
+          ? 'ChatGPT Sub'
+          : 'Online AI';
+
   return (
     <div className="app-header">
       {/* ── Left: Brand + Status + Model ── */}
@@ -481,7 +500,7 @@ const StatusIndicator: React.FC<StatusIndicatorProps> = ({
           <h1>HomeBot</h1>
         </div>
 
-        <HeaderConnection connectionStatus={connectionStatus} />
+        <HeaderConnection connectionStatus={connectionStatus} activeCloudLabel={activeCloudLabel} />
 
         <HeaderModel
           currentModel={currentModel}
@@ -525,8 +544,8 @@ const StatusIndicator: React.FC<StatusIndicatorProps> = ({
         />
       )}
 
-      {/* Ollama offline banner — proactive inline restart for mid-session drops */}
-      {connectionStatus.ollama === 'offline' && <OllamaBadge onRefresh={onRefresh} />}
+      {/* Ollama offline banner — shown only when Ollama is the active local route */}
+      {!usingCloudProvider && connectionStatus.ollama === 'offline' && <OllamaBadge onRefresh={onRefresh} />}
     </div>
   );
 }

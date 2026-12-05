@@ -14,6 +14,7 @@
 import * as fs from 'fs';
 import { isScenePictureFailure, SCENE_PICTURE_FAILURE } from '../../shared/scene-picture-qa';
 import { canEditMediaOutput, hasExternalMediaRenderer, resolveBurnSubtitles, resolveStudioOutputSpec, type StudioRenderedOutput, type StudioExportAttempt } from '../../shared/media-output';
+import { resolveVisualStylePrompt } from '../../shared/media-styles';
 import { resolveCaptionStyle } from '../../shared/caption-style';
 import { createStudioExportReview } from '../movie/studio-export-review';
 import { randomUUID } from 'crypto';
@@ -338,10 +339,18 @@ export const createMediaJobDef: ToolDefinition = {
     type: 'object',
     properties: {
       title: { type: 'string', description: 'Working title, e.g. "One-Minute Bible: Jonah"' },
-      format: { type: 'string', description: '"short" (30-60s) or "long" (5-12 min). Defaults to short.', enum: ['short', 'long'] },
-      brief: { type: 'string', description: 'Optional topic or angle for the video' },
+      format: { type: 'string', description: '"short" (up to 90s) or "long" (over 90s). Auto-inferred from targetDurationSeconds if omitted.', enum: ['short', 'long'] },
+      targetDurationSeconds: { type: 'number', description: 'Exact target length in seconds (any length: 15, 30, 60, 180, 300, 600, 900, etc.).' },
+      visualStyle: { type: 'string', description: 'Visual style preset id (cinematic, documentary, anime, 3d_animated, modern_explainer, cyberpunk, noir, storybook, retro_vhs) or any custom art-direction description.' },
+      tone: { type: 'string', description: 'Narrative tone preset id (engaging, storytelling, documentary, energetic, educational, dramatic) or custom tone guidance.' },
+      brief: { type: 'string', description: 'Optional topic, outline, or angle for the video' },
+      aspectRatio: {
+        type: 'string',
+        enum: ['16:9', '9:16', '1:1'],
+        description: 'Video shape: "16:9" (landscape 1920x1080), "9:16" (vertical Shorts/Reels 1080x1920), or "1:1" (square 1080x1080). Preferred shorthand over building outputSpec manually.',
+      },
       burnSubtitles: { type: 'boolean', description: 'Burn captions into the video; defaults to off for a new production.' },
-      outputSpec: { type: 'object', description: 'Saved output: {schemaVersion:1,durationIntent:"short"|"long",variants:[{id:"landscape"|"portrait"|"square",aspectRatio:"16:9"|"9:16"|"1:1",width:1920,height:1080,fps:30,framing:{mode:"fit"|"crop",x:0.5,y:0.5}}]}. Use matching 1080p or 720p dimensions. Use one variant, or explicitly select landscape and portrait together; never infer both from content length. New jobs default landscape/fit independently of length.' },
+      outputSpec: { type: 'object', description: 'Optional explicit output spec (1080p/720p): {schemaVersion:1,durationIntent:"short"|"long",variants:[{id:"landscape"|"portrait"|"square",aspectRatio:"16:9"|"9:16"|"1:1",width:1080,height:1920,fps:30,framing:{mode:"fit"|"crop",x:0.5,y:0.5}}]}. If omitted, aspectRatio automatically sets valid 1080p dimensions.' },
     },
     required: ['title'],
   },
@@ -432,13 +441,124 @@ function errText(e: any): string {
   return e?.message || String(e ?? 'unknown error');
 }
 
+const CHAT_SHAPE_PRESETS = {
+  '16:9': { id: 'landscape', aspectRatio: '16:9', width: 1920, height: 1080, defaultMode: 'fit' },
+  '9:16': { id: 'portrait', aspectRatio: '9:16', width: 1080, height: 1920, defaultMode: 'crop' },
+  '1:1': { id: 'square', aspectRatio: '1:1', width: 1080, height: 1080, defaultMode: 'crop' },
+} as const;
+
+function parseAspectRatioHint(value: unknown): '16:9' | '9:16' | '1:1' | undefined {
+  const s = String(value || '').trim().toLowerCase();
+  if (s === '16:9' || s === 'landscape' || s === 'widescreen') return '16:9';
+  if (s === '9:16' || s === 'portrait' || s === 'vertical' || s === 'shorts' || s === 'reels') return '9:16';
+  if (s === '1:1' || s === 'square') return '1:1';
+  return undefined;
+}
+
+/**
+ * Normalizes friendly chat tool inputs (`aspectRatio: "9:16"`, partial `outputSpec`,
+ * or swapped portrait/landscape pixel dimensions) into a strictly valid 1080p/720p StudioOutputSpec.
+ */
+function normalizeChatOutputSpec(
+  rawOutputSpec: unknown,
+  rawAspectRatio: unknown,
+  durationIntent: 'short' | 'long',
+): unknown {
+  if (rawOutputSpec === undefined && rawAspectRatio === undefined) return undefined;
+
+  // Already strictly valid? Preserve untouched (keeps explicit 720p/1080p choices).
+  if (rawOutputSpec !== undefined && typeof rawOutputSpec === 'object' && rawOutputSpec !== null) {
+    try {
+      return resolveStudioOutputSpec(rawOutputSpec, durationIntent);
+    } catch {
+      // Fall through to normalize partial/mis-dimensioned LLM specs below.
+    }
+  }
+
+  const ratioFromArg = parseAspectRatioHint(rawAspectRatio) || parseAspectRatioHint(rawOutputSpec);
+  if (ratioFromArg && (rawOutputSpec === undefined || typeof rawOutputSpec === 'string')) {
+    const p = CHAT_SHAPE_PRESETS[ratioFromArg];
+    return {
+      schemaVersion: 1,
+      durationIntent,
+      variants: [
+        {
+          id: p.id,
+          aspectRatio: p.aspectRatio,
+          width: p.width,
+          height: p.height,
+          fps: 30,
+          framing: { mode: p.defaultMode, x: 0.5, y: 0.5 },
+        },
+      ],
+    };
+  }
+
+  if (rawOutputSpec && typeof rawOutputSpec === 'object' && !Array.isArray(rawOutputSpec)) {
+    const obj = rawOutputSpec as Record<string, unknown>;
+    const rawVariants = Array.isArray(obj.variants)
+      ? obj.variants
+      : obj.aspectRatio || obj.id
+        ? [obj]
+        : [];
+    if (rawVariants.length > 0) {
+      const normalizedVariants = rawVariants
+        .map((entry: any) => {
+          const ratio = parseAspectRatioHint(entry?.aspectRatio) || parseAspectRatioHint(entry?.id) || ratioFromArg;
+          if (!ratio) return null;
+          const p = CHAT_SHAPE_PRESETS[ratio];
+          const w = Number(entry?.width);
+          const h = Number(entry?.height);
+          const is720p =
+            w === Math.round((p.width * 2) / 3) && h === Math.round((p.height * 2) / 3);
+          const mode = entry?.framing?.mode === 'fit' || entry?.framing?.mode === 'crop'
+            ? entry.framing.mode
+            : p.defaultMode;
+          const fx = typeof entry?.framing?.x === 'number' && entry.framing.x >= 0 && entry.framing.x <= 1 ? entry.framing.x : 0.5;
+          const fy = typeof entry?.framing?.y === 'number' && entry.framing.y >= 0 && entry.framing.y <= 1 ? entry.framing.y : 0.5;
+          return {
+            id: p.id,
+            aspectRatio: p.aspectRatio,
+            width: is720p ? Math.round((p.width * 2) / 3) : p.width,
+            height: is720p ? Math.round((p.height * 2) / 3) : p.height,
+            fps: 30 as const,
+            framing: { mode, x: fx, y: fy },
+          };
+        })
+        .filter(Boolean);
+      if (normalizedVariants.length > 0) {
+        return {
+          schemaVersion: 1,
+          durationIntent: obj.durationIntent === 'long' || obj.durationIntent === 'short' ? obj.durationIntent : durationIntent,
+          variants: normalizedVariants,
+        };
+      }
+    }
+  }
+
+  return rawOutputSpec;
+}
+
 const createMediaJobHandler: ToolHandler = async (args) => {
   try {
+    const targetSec = typeof args.targetDurationSeconds === 'number' ? args.targetDurationSeconds : undefined;
+    const inferredFormat: MediaFormat | undefined =
+      args.format !== undefined
+        ? (args.format === 'long' ? 'long' : 'short')
+        : targetSec !== undefined
+          ? (targetSec > 90 ? 'long' : 'short')
+          : undefined;
+    const durationIntent: 'short' | 'long' = inferredFormat ?? 'short';
+    const normalizedOutputSpec = normalizeChatOutputSpec(args.outputSpec, args.aspectRatio, durationIntent);
+
     const job = createJob({
       title: String(args.title || ''),
       burnSubtitles: args.burnSubtitles,
-      outputSpec: args.outputSpec,
-      format: args.format === undefined ? undefined : (args.format === 'long' ? 'long' : 'short') as MediaFormat,
+      outputSpec: normalizedOutputSpec,
+      format: inferredFormat,
+      targetDurationSeconds: targetSec,
+      visualStyle: typeof args.visualStyle === 'string' ? args.visualStyle : undefined,
+      tone: typeof args.tone === 'string' ? args.tone : undefined,
       brief: args.brief ? String(args.brief) : undefined,
     });
     upsert(job);
@@ -1047,7 +1167,8 @@ async function prepareMediaJobInputs(args: Record<string, any>, job: MediaJob, a
     let scenePaths: Array<string | null> | undefined;
     const visuals = String(args.visuals ?? job.renderInputs?.visuals ?? 'scenes');
     const zoom = args.zoom === undefined ? job.renderInputs?.zoom ?? true : Boolean(args.zoom);
-    const style = args.style ? String(args.style) : job.renderInputs?.style;
+    const rawStyle = args.style ? String(args.style) : (job.renderInputs?.style ?? job.visualStyle);
+    const style = resolveVisualStylePrompt(rawStyle);
     const wantScenes = visuals === 'scenes' && !image;
     if (args.regenerateScenes !== undefined && typeof args.regenerateScenes !== 'boolean') throw new Error('Scene regeneration must be an explicit choice.');
     const regenerateScenes = args.regenerateScenes === true;

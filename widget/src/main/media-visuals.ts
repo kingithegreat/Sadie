@@ -187,7 +187,22 @@ export async function generateSceneImages(opts: {
   const generate = opts.generate ?? ((p: string, w: number, h: number, s?: number, sig?: AbortSignal) => defaultGenerator(p, w, h, s, sig, opts.backend));
   const timeoutMs = opts.timeoutMs ?? SCENE_TIMEOUT_MS;
   const isLocal = !opts.generate && (await hasLocalSDCpp());
-  const effectiveConcurrency = Math.max(1, opts.concurrency ?? (isLocal ? 1 : CONCURRENCY));
+  // Anonymous Stable Horde serializes jobs to avoid HTTP 429 rate limits; keep
+  // concurrency at 1 when running keyless so queued scenes don't burn their 60s timeout waiting.
+  let usesSerializedFallback = false;
+  if (!opts.generate && !isLocal) {
+    try {
+      const { getSettings } = await import('./config-manager');
+      const s: any = getSettings() || {};
+      const hasPaidOrKeyedImage = Boolean(
+        s.geminiApiKey || s.openaiApiKey || s.stableHordeApiKey || s.providerApiKeys?.['google-ai-studio'] || s.providerApiKeys?.openai,
+      );
+      usesSerializedFallback = !hasPaidOrKeyedImage;
+    } catch {
+      usesSerializedFallback = false;
+    }
+  }
+  const effectiveConcurrency = Math.max(1, opts.concurrency ?? (isLocal || usesSerializedFallback ? 1 : CONCURRENCY));
   fs.mkdirSync(opts.outDir, { recursive: true });
   // Best-effort, like every other cache touch below: an unusable cache
   // directory (wrong permissions, or something already at that path that

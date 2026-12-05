@@ -479,7 +479,7 @@ const electronAPI: ElectronAPI = {
     return await ipcRenderer.invoke(ALLOWED_CHANNELS.LIST_CUSTOM_MODELS, config);
   },
 
-  checkSubscriptionCli: async (provider: 'codex' | 'claude-code') => {
+  checkSubscriptionCli: async (provider: 'codex' | 'claude-code' | 'antigravity') => {
     return await ipcRenderer.invoke(ALLOWED_CHANNELS.CHECK_SUBSCRIPTION_CLI, provider);
   },
 
@@ -930,6 +930,18 @@ const electronAPI: ElectronAPI = {
   youtubeRemove: async () => ipcRenderer.invoke('homebot:media:youtube:remove'),
   youtubeUpload: async (jobId: string, metadata: import('../shared/youtube-connection').YouTubeVideoMetadata) =>
     ipcRenderer.invoke('homebot:media:youtube:upload', jobId, metadata),
+  gdriveConnectionStatus: async () => ipcRenderer.invoke('homebot:gdrive:status'),
+  gdriveImportCredentials: async () => ipcRenderer.invoke('homebot:gdrive:import'),
+  gdriveReuseYouTubeCredentials: async () => ipcRenderer.invoke('homebot:gdrive:reuse-youtube'),
+  gdriveConnect: async () => ipcRenderer.invoke('homebot:gdrive:connect'),
+  gdriveRefresh: async () => ipcRenderer.invoke('homebot:gdrive:refresh'),
+  gdriveCancel: async () => ipcRenderer.invoke('homebot:gdrive:cancel'),
+  gdriveRemove: async () => ipcRenderer.invoke('homebot:gdrive:remove'),
+  gdriveSearch: async (query?: string, limit?: number) => ipcRenderer.invoke('homebot:gdrive:search', query, limit),
+  musicEngineStatus: async (folderOverride?: string) => ipcRenderer.invoke('homebot:music:status', folderOverride),
+  musicGenerate: async (opts: import('../shared/music-studio').GenerateMusicOptions) =>
+    ipcRenderer.invoke('homebot:music:generate', opts),
+  musicPlayTrack: async (trackPath: string) => ipcRenderer.invoke('homebot:music:play', trackPath),
   mediaParseFeed: async (url: string) => ipcRenderer.invoke('homebot:media:parse-feed', url),
   mediaCreate: async (input: { title: string; format?: 'short' | 'long'; brief?: string; burnSubtitles?: boolean; outputSpec?: StudioOutputSpec }) =>
     ipcRenderer.invoke('homebot:media:create', input),

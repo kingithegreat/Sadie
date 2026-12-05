@@ -133,6 +133,9 @@ export function registerStudioIpc(
         burnSubtitles: input?.burnSubtitles,
         outputSpec: input?.outputSpec,
         brief: input?.brief ? String(input.brief) : undefined,
+        targetDurationSeconds: typeof input?.targetDurationSeconds === 'number' ? input.targetDurationSeconds : undefined,
+        visualStyle: typeof input?.visualStyle === 'string' ? input.visualStyle : undefined,
+        tone: typeof input?.tone === 'string' ? input.tone : undefined,
       });
       writeJobs([...readJobs(), job]);
       return { ok: true, job };

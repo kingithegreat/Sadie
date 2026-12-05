@@ -57,6 +57,8 @@ import { codebaseToolDefs, codebaseToolHandlers } from './codebase';
 import { automationToolDefs, automationToolHandlers } from './automation';
 import { skillToolDefs, skillToolHandlers } from './skills';
 import { crmToolDefs, crmToolHandlers } from './crm';
+import { gdriveToolDefs, gdriveToolHandlers } from './gdrive';
+import { musicToolDefs, musicToolHandlers } from './music';
 import { browserControlToolDefs, browserControlToolHandlers } from './browser-control';
 import { initializeBundledModules } from '../modules/bundled';
 import { initializeMcpServers, seedMcpDefaults, discoverExternalMcpServers } from '../mcp-client';
@@ -250,6 +252,19 @@ const QUERY_SYNONYMS: Record<string, string[]> = {
   animatic: ['storyboard', 'media'],
   scene: ['storyboard', 'media'],
   shot: ['storyboard', 'media'],
+  drive: ['gdrive', 'search', 'read'],
+  gdrive: ['gdrive', 'search', 'read'],
+  gdoc: ['gdrive', 'read'],
+  gdocs: ['gdrive', 'read'],
+  gsheet: ['gdrive', 'read'],
+  music: ['music', 'generate', 'library'],
+  song: ['music', 'generate'],
+  beat: ['music', 'generate'],
+  soundtrack: ['music', 'generate'],
+  bgm: ['music', 'generate', 'library'],
+  jingle: ['music', 'generate'],
+  lofi: ['music', 'generate'],
+  melody: ['music', 'generate'],
 
   // Verbs for starting something. Every entry above maps a noun to a domain;
   // none mapped the words people actually use to BEGIN a thing, and tool names
@@ -1099,6 +1114,18 @@ export function initializeTools(force = false): void {
   // Register CRM tools (companies, contacts, deals, activities, tasks, brief)
   for (const def of crmToolDefs) {
     const handler = crmToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register native Google Drive tools (search, list folder, read Docs/Sheets/text)
+  for (const def of gdriveToolDefs) {
+    const handler = gdriveToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register free offline Music Studio tools (generate, list library, preview)
+  for (const def of musicToolDefs) {
+    const handler = musicToolHandlers[def.name];
     if (handler) registerTool(def.name, def, handler);
   }
 

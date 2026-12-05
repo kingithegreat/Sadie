@@ -4,12 +4,14 @@
  */
 import axios from 'axios';
 import { spawn } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
 import { StringDecoder } from 'string_decoder';
 import type { CustomLLMConfig, CustomModelInfo, ModelMetadata } from '../shared/types';
 // Subscription-CLI model lists live in shared/ so the renderer can offer them
 // without a network round-trip — see the note in that file for why that
 // mattered enough to move them.
-import { CLAUDE_CODE_MODELS, CODEX_MODELS } from '../shared/subscription-models';
+import { ANTIGRAVITY_MODELS, CLAUDE_CODE_MODELS, CODEX_MODELS } from '../shared/subscription-models';
 import type { ToolDefinition } from './tools/types';
 import { toOpenAITool, toAnthropicTool } from './tools/types';
 
@@ -935,9 +937,27 @@ function toClaudeCodeTranscript(messages: ChatMessage[]): { system: string; prom
     const text = typeof msg.content === 'string'
       ? msg.content
       : msg.content.map(p => (p.type === 'text' ? (p.text || '') : '')).filter(Boolean).join('\n');
-    if (!text.trim()) continue;
 
-    if (msg.role === 'system') { systemParts.push(text); continue; }
+    if (msg.role === 'system') {
+      if (text.trim()) systemParts.push(text);
+      continue;
+    }
+
+    if (msg.role === 'tool') {
+      if (text.trim()) turns.push(`Tool Result: ${text}`);
+      continue;
+    }
+
+    if (msg.role === 'assistant' && msg.tool_calls && msg.tool_calls.length > 0) {
+      const callSummary = msg.tool_calls
+        .map(tc => `${tc.function.name}(${tc.function.arguments})`)
+        .join(', ');
+      const body = text.trim() ? `${text.trim()}\n[Called HomeBot tools: ${callSummary}]` : `[Called HomeBot tools: ${callSummary}]`;
+      turns.push(`Assistant: ${body}`);
+      continue;
+    }
+
+    if (!text.trim()) continue;
     turns.push(`${msg.role === 'assistant' ? 'Assistant' : 'User'}: ${text}`);
   }
 
@@ -1275,6 +1295,332 @@ async function streamCodex(options: StreamOptions): Promise<void> {
       safeError(new Error(`Codex exited with code ${code}.${detail ? ` ${detail}` : ''}${hint}`));
     }
   });
+}
+
+function resolveAntigravityBin(configuredPath?: string): string {
+  const custom = configuredPath?.trim();
+  if (custom) return custom;
+  if (process.platform === 'win32') {
+    for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+      if (!dir) continue;
+      for (const name of ['agy.exe', 'agy.cmd']) {
+        const candidate = path.join(dir, name);
+        try { if (fs.statSync(candidate).isFile()) return candidate; } catch { /* next */ }
+      }
+    }
+    if (process.env.LOCALAPPDATA) {
+      const fallback = path.join(process.env.LOCALAPPDATA, 'agy', 'bin', 'agy.exe');
+      try { if (fs.statSync(fallback).isFile()) return fallback; } catch { /* fallback to PATH */ }
+    }
+    return 'agy.exe';
+  }
+  return 'agy';
+}
+
+/**
+ * Stream from Google's Antigravity CLI (`agy`), signed in with a personal
+ * Google AI Pro / Ultra subscription so usage draws on the user's plan instead
+ * of a metered Gemini API key. Sibling of streamClaudeCode and streamCodex.
+ *
+ * Uses `--input-format stream-json --output-format stream-json`:
+ *  - Prompts travel over stdin as NDJSON (`{"event":"user","message":{"content":...}}`),
+ *    keeping untrusted prompt text off argv and avoiding Windows command-line limits.
+ *  - `--settings '{"toolPermission":"strict"}'` requires approval for every
+ *    built-in tool; in headless mode unapproved tools are soft-denied so the
+ *    CLI cannot touch files or run commands behind HomeBot's back.
+ *  - Streams live `text_delta` chunks from `step_update` (`agent_response`) events.
+ */
+const ANTIGRAVITY_TOOL_OPEN = '```homebot_tool_call';
+const ANTIGRAVITY_TOOL_CLOSE = '```';
+
+/**
+ * Formats HomeBot's focused tool catalog for the Antigravity CLI subscription route.
+ * Because `agy` runs with `toolPermission: "strict"` (blocking its own host tools),
+ * HomeBot exposes its permission-gated tools via a structured fenced block that
+ * `createAntigravityToolStreamParser` intercepts and routes through `createCustomToolRoundTrip`.
+ */
+export function formatAntigravityToolsPrompt(tools: ToolDefinition[]): string {
+  if (!tools.length) return '';
+  const catalog = tools.map((t) => {
+    const props = t.parameters?.properties || {};
+    const required = new Set(t.parameters?.required || []);
+    const params = Object.entries(props)
+      .map(([k, v]: [string, any]) => {
+        const typeStr = v?.enum ? v.enum.map((e: any) => JSON.stringify(e)).join('|') : (v?.type || 'any');
+        const desc = typeof v?.description === 'string' ? ` — ${v.description.slice(0, 120)}` : '';
+        return `  - ${k}${required.has(k) ? ' (required)' : ''}: ${typeStr}${desc}`;
+      })
+      .join('\n');
+    return `• ${t.name}: ${(t.description || '').slice(0, 220)}${params ? `\n${params}` : ''}`;
+  }).join('\n');
+
+  return [
+    '## HomeBot Desktop Tools (Executed by HomeBot)',
+    'You have access to these HomeBot tools. Do NOT use any built-in CLI tools; use ONLY this exact fenced block when you want HomeBot to execute a tool:',
+    '```homebot_tool_call',
+    '{"name": "tool_name", "arguments": { ... }}',
+    '```',
+    'Rules:',
+    '- Emit a `homebot_tool_call` block ONLY when ready to run an action (creating/running an automation, creating/updating a Media Studio project, navigating, searching, reading/writing files, etc.).',
+    '- If you are still asking the user clarifying questions before creating/deploying, reply in plain English with NO `homebot_tool_call` block.',
+    '- When emitting a tool call, keep arguments strictly valid JSON matching the schema below. You may emit multiple blocks if needed.',
+    '',
+    catalog,
+  ].join('\n');
+}
+
+/**
+ * Streaming parser that strips ```homebot_tool_call ... ``` blocks from visible
+ * assistant text while dispatching validated tool calls to HomeBot's round-trip loop.
+ */
+export function createAntigravityToolStreamParser(
+  allowedToolNames: Set<string>,
+  onText: (text: string) => void,
+  onToolCall: (call: { name: string; arguments: any }) => void,
+) {
+  let buffer = '';
+  let inBlock = false;
+  let blockBody = '';
+  let emittedToolCall = false;
+
+  const dispatchBlock = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    try {
+      const parsed = JSON.parse(trimmed);
+      const items = Array.isArray(parsed) ? parsed : [parsed];
+      for (const item of items) {
+        if (!item || typeof item !== 'object') continue;
+        const name = typeof item.name === 'string' ? item.name.trim() : '';
+        if (!name || !allowedToolNames.has(name)) continue;
+        const args = item.arguments && typeof item.arguments === 'object' ? item.arguments : {};
+        emittedToolCall = true;
+        onToolCall({ name, arguments: args });
+      }
+    } catch {
+      // Ignore malformed tool JSON rather than leaking raw blocks into chat.
+    }
+  };
+
+  const processBuffer = (final: boolean) => {
+    while (buffer.length > 0) {
+      if (!inBlock) {
+        const idx = buffer.indexOf(ANTIGRAVITY_TOOL_OPEN);
+        if (idx !== -1) {
+          if (idx > 0) onText(buffer.slice(0, idx));
+          buffer = buffer.slice(idx + ANTIGRAVITY_TOOL_OPEN.length);
+          // Trim optional immediate newline after opening fence
+          if (buffer.startsWith('\r\n')) buffer = buffer.slice(2);
+          else if (buffer.startsWith('\n')) buffer = buffer.slice(1);
+          inBlock = true;
+          blockBody = '';
+          continue;
+        }
+        if (final) {
+          onText(buffer);
+          buffer = '';
+          break;
+        }
+        // Hold back a potential partial prefix of ```homebot_tool_call
+        let keep = 0;
+        const maxPrefix = Math.min(buffer.length, ANTIGRAVITY_TOOL_OPEN.length - 1);
+        for (let len = maxPrefix; len > 0; len--) {
+          if (ANTIGRAVITY_TOOL_OPEN.startsWith(buffer.slice(buffer.length - len))) {
+            keep = len;
+            break;
+          }
+        }
+        const safeLen = buffer.length - keep;
+        if (safeLen > 0) {
+          onText(buffer.slice(0, safeLen));
+          buffer = buffer.slice(safeLen);
+        }
+        break;
+      } else {
+        const closeIdx = buffer.indexOf(ANTIGRAVITY_TOOL_CLOSE);
+        if (closeIdx !== -1) {
+          blockBody += buffer.slice(0, closeIdx);
+          buffer = buffer.slice(closeIdx + ANTIGRAVITY_TOOL_CLOSE.length);
+          if (buffer.startsWith('\r\n')) buffer = buffer.slice(2);
+          else if (buffer.startsWith('\n')) buffer = buffer.slice(1);
+          inBlock = false;
+          dispatchBlock(blockBody);
+          blockBody = '';
+          continue;
+        }
+        if (final) {
+          blockBody += buffer;
+          buffer = '';
+          inBlock = false;
+          dispatchBlock(blockBody);
+          blockBody = '';
+          break;
+        }
+        const keep = Math.min(buffer.length, ANTIGRAVITY_TOOL_CLOSE.length - 1);
+        const safeLen = buffer.length - keep;
+        if (safeLen > 0) {
+          blockBody += buffer.slice(0, safeLen);
+          buffer = buffer.slice(safeLen);
+        }
+        break;
+      }
+    }
+  };
+
+  return {
+    push: (chunk: string) => {
+      if (!chunk) return;
+      buffer += chunk;
+      processBuffer(false);
+    },
+    flush: () => {
+      processBuffer(true);
+    },
+    hadToolCall: () => emittedToolCall,
+  };
+}
+
+async function streamAntigravity(options: StreamOptions): Promise<void> {
+  const { apiConfig, messages, model, tools, onChunk, onToolCall, onEnd, onError, signal } = options;
+
+  const { system, prompt } = toClaudeCodeTranscript(messages);
+  if (!prompt.trim()) {
+    onError(new Error('Nothing to send to Gemini (Antigravity CLI).'));
+    return;
+  }
+  const hasTools = !!(tools && tools.length > 0 && onToolCall);
+  const toolsBlock = hasTools ? formatAntigravityToolsPrompt(tools!) : '';
+  const combinedSystem = [system.trim(), toolsBlock].filter(Boolean).join('\n\n');
+  const fullPrompt = combinedSystem ? `${combinedSystem}\n\n---\n\n${prompt}` : prompt;
+
+  const bin = resolveAntigravityBin(apiConfig.apiUrl);
+
+  const args = [
+    '--input-format', 'stream-json',
+    '--output-format', 'stream-json',
+    '--disable-slash-commands',
+    '--settings', JSON.stringify({ toolPermission: 'strict' }),
+  ];
+  const chosenModel = (model || apiConfig.model || '').trim();
+  if (chosenModel && chosenModel !== 'default') {
+    args.push('--model', chosenModel);
+  }
+
+  const needsShell = process.platform === 'win32' && /\.(cmd|bat)$/i.test(bin);
+
+  let child: ReturnType<typeof spawn>;
+  try {
+    child = spawn(bin, args, { windowsHide: true, shell: needsShell });
+  } catch (err: any) {
+    onError(new Error(`Could not start Antigravity CLI (${bin}): ${err?.message || err}`));
+    return;
+  }
+
+  let ended = false;
+  let stdoutBuf = '';
+  let stderrBuf = '';
+  let sawText = false;
+  const toolParser = hasTools
+    ? createAntigravityToolStreamParser(
+        new Set(tools!.map(t => t.name)),
+        (cleanText) => { if (cleanText) { sawText = true; onChunk(cleanText); } },
+        (call) => { onToolCall!(call); },
+      )
+    : null;
+
+  const safeEnd = () => {
+    if (!ended) {
+      ended = true;
+      toolParser?.flush();
+      onEnd();
+    }
+  };
+  const safeError = (err: any) => { if (!ended) { ended = true; onError(err); } };
+
+  const onAbort = () => { try { child.kill(); } catch { /* already gone */ } };
+  signal?.addEventListener('abort', onAbort, { once: true });
+  const cleanup = () => signal?.removeEventListener('abort', onAbort);
+
+  const emitDelta = (delta: string) => {
+    if (!delta) return;
+    if (toolParser) {
+      toolParser.push(delta);
+    } else {
+      sawText = true;
+      onChunk(delta);
+    }
+  };
+
+  const processLine = (line: string) => {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    let evt: any;
+    try { evt = JSON.parse(trimmed); } catch { return; }
+
+    if (evt.event === 'step_update' && evt.step_update?.step_type === 'agent_response') {
+      const delta = evt.step_update.text_delta;
+      if (typeof delta === 'string' && delta) {
+        emitDelta(delta);
+      }
+      return;
+    }
+
+    if (evt.event === 'result') {
+      const res = evt.result;
+      if (res?.status === 'SUCCESS') {
+        if (!sawText && !(toolParser?.hadToolCall()) && typeof res.response === 'string' && res.response) {
+          emitDelta(res.response);
+        }
+        safeEnd();
+      } else {
+        const msg = res?.error || `Gemini (Antigravity CLI) ended with status ${res?.status || 'ERROR'}.`;
+        safeError(new Error(String(msg)));
+      }
+    }
+  };
+
+  child.stdout?.on('data', (chunk: Buffer) => {
+    stdoutBuf += chunk.toString('utf8');
+    const lines = stdoutBuf.split('\n');
+    stdoutBuf = lines.pop() ?? '';
+    for (const line of lines) processLine(line);
+  });
+
+  child.stderr?.on('data', (chunk: Buffer) => { stderrBuf += chunk.toString('utf8'); });
+
+  child.on('error', (err: any) => {
+    cleanup();
+    safeError(new Error(
+      err?.code === 'ENOENT'
+        ? `Antigravity CLI not found (${bin}). Install Antigravity CLI (agy) and sign in with your Google AI subscription, or set the CLI path in Settings.`
+        : `Antigravity CLI failed to start: ${err?.message || err}`,
+    ));
+  });
+
+  child.on('close', (code: number | null) => {
+    cleanup();
+    if (stdoutBuf.trim()) processLine(stdoutBuf);
+    if (ended) return;
+    if (signal?.aborted) { safeEnd(); return; }
+    toolParser?.flush();
+    if ((sawText || toolParser?.hadToolCall()) && code === 0) { safeEnd(); return; }
+    const detail = stderrBuf.trim().split('\n').slice(-3).join(' ').slice(0, 400);
+    if (code === 0) {
+      safeError(new Error(`Gemini (Antigravity CLI) returned no output.${detail ? ` ${detail}` : ''}`));
+    } else {
+      const hint = /auth|login|sign.?in|credential/i.test(detail)
+        ? ' Run `agy` once in a terminal to sign in with your Google AI subscription.'
+        : '';
+      safeError(new Error(`Gemini (Antigravity CLI) exited with code ${code}.${detail ? ` ${detail}` : ''}${hint}`));
+    }
+  });
+
+  try {
+    child.stdin?.write(JSON.stringify({ event: 'user', message: { content: fullPrompt } }) + '\n');
+    child.stdin?.end();
+  } catch (err: any) {
+    safeError(new Error(`Could not send the prompt to Antigravity CLI: ${err?.message || err}`));
+  }
 }
 
 type GeminiPart = { text: string } | { inlineData: { mimeType: string; data: string } };
@@ -1645,6 +1991,7 @@ export async function fetchAvailableCustomModels(config: Partial<CustomLLMConfig
   // so answer before the apiUrl guard below.
   if (config?.provider === 'claude-code') return CLAUDE_CODE_MODELS;
   if (config?.provider === 'codex') return CODEX_MODELS;
+  if (config?.provider === 'antigravity') return ANTIGRAVITY_MODELS;
 
   if (!config || !config.apiUrl) {
     throw new Error('Enter an API URL to fetch models.');
@@ -1844,6 +2191,10 @@ export async function streamFromCustomLLM(
       streamCodex(options);
       break;
 
+    case 'antigravity':
+      streamAntigravity(options);
+      break;
+
     case 'openai':
     case 'openrouter':
     case 'groq':
@@ -1914,6 +2265,15 @@ export function validateCustomLLMConfig(config?: CustomLLMConfig): { valid: bool
   if (config.provider === 'codex') {
     if (!config.model) {
       return { valid: false, error: 'Choose which Codex model to use' };
+    }
+    return { valid: true };
+  }
+
+  // Antigravity CLI runs on the user's Google AI Pro/Ultra subscription:
+  // no endpoint and no API key.
+  if (config.provider === 'antigravity') {
+    if (!config.model) {
+      return { valid: false, error: 'Choose which Gemini model to use' };
     }
     return { valid: true };
   }

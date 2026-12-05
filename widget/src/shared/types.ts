@@ -265,7 +265,7 @@ export interface CustomLLMConfig {
   name: string;
   apiUrl: string;
   apiKey?: string;
-  provider: 'openai' | 'anthropic' | 'claude-code' | 'codex' | 'moonshot' | 'openrouter' | 'tokenrouter' | 'groq' | 'deepseek' | 'google-ai-studio' | 'google-gemini' | 'huggingface' | 'cerebras' | 'sambanova' | 'together' | 'custom';
+  provider: 'openai' | 'anthropic' | 'claude-code' | 'codex' | 'antigravity' | 'moonshot' | 'openrouter' | 'tokenrouter' | 'groq' | 'deepseek' | 'google-ai-studio' | 'google-gemini' | 'huggingface' | 'cerebras' | 'sambanova' | 'together' | 'custom';
   model?: string;
   enabled: boolean;
   metadata?: ModelMetadata;
@@ -630,6 +630,17 @@ export interface ElectronAPI {
   youtubeCancel?: () => Promise<import('./youtube-connection').YouTubeConnectionReply>;
   youtubeRemove?: () => Promise<import('./youtube-connection').YouTubeConnectionReply>;
   youtubeUpload?: (jobId: string, metadata: import('./youtube-connection').YouTubeVideoMetadata) => Promise<import('./youtube-connection').YouTubeUploadResult>;
+  gdriveConnectionStatus?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveImportCredentials?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveReuseYouTubeCredentials?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveConnect?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveRefresh?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveCancel?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveRemove?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveSearch?: (query?: string, limit?: number) => Promise<import('./gdrive-connection').GoogleDriveSearchReply>;
+  musicEngineStatus?: (folderOverride?: string) => Promise<{ ok: boolean; status?: import('./music-studio').MusicEngineStatus; error?: string }>;
+  musicGenerate?: (opts: import('./music-studio').GenerateMusicOptions) => Promise<{ ok: boolean; track?: import('./music-studio').GeneratedMusicTrack; error?: string }>;
+  musicPlayTrack?: (trackPath: string) => Promise<{ ok: boolean; error?: string }>;
   mediaParseFeed?: (url: string) => Promise<{
     ok: boolean;
     feed?: {
@@ -987,7 +998,7 @@ export interface ElectronAPI {
   invoke?: (channel: string, ...args: any[]) => Promise<any>;
 
   listCustomLLMModels?: (config: { apiUrl: string; apiKey?: string; provider?: CustomLLMConfig['provider'] }) => Promise<{ success: boolean; models?: CustomModelInfo[]; error?: string }>;
-  checkSubscriptionCli?: (provider: 'codex' | 'claude-code') => Promise<SubscriptionCliStatus>;
+  checkSubscriptionCli?: (provider: 'codex' | 'claude-code' | 'antigravity') => Promise<SubscriptionCliStatus>;
   listMediaCapabilities?: (options?: { refresh?: boolean }) => Promise<{ success: boolean; registry?: MediaCapabilityRegistry; error?: string }>;
 
   // Image generation helper

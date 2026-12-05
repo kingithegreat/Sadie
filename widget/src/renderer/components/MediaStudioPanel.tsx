@@ -18,6 +18,7 @@ import { episodeToJobInput } from '../../shared/podcast-recap';
 import type { FeedEpisode } from '../../shared/podcast-recap';
 import { chatIdeaToJobInput, deriveIdeaTitle } from '../../shared/chat-idea';
 import { NARRATION_ENGINES, KOKORO_VOICES } from '../../shared/narration';
+import { MUSIC_STYLE_PRESETS, type MusicStyleId } from '../../shared/music-studio';
 import { DEFAULT_TRANSITION_SEC, MAX_TRANSITION_SEC, MIN_TRANSITION_SEC, type ShotTransition } from '../../shared/transitions';
 import { sanitizeTextCard, TEXT_CARD_POSITIONS, type TextCard, type TextCardPosition } from '../../shared/text-card';
 import {
@@ -35,6 +36,14 @@ import { MultiPlaneStage } from './MultiPlaneStage';
 import { CharacterAnchorWorkbench } from './CharacterAnchorWorkbench';
 import { OverlayPortal } from './anchoredOverlay';
 import { canEditMediaOutput, hasExternalMediaRenderer, createStudioOutputSpec, resolveStudioOutputSpec, type StudioExportState, type StudioOutputSpec, type StudioOutputVariant } from '../../shared/media-output';
+import {
+  MEDIA_LENGTH_PRESETS,
+  MEDIA_STYLE_PRESETS,
+  MEDIA_TONE_PRESETS,
+  MEDIA_SHAPE_PRESETS,
+  describeTargetDuration,
+  describeVisualStyle,
+} from '../../shared/media-styles';
 import { StudioOutputSettings } from './StudioOutputSettings';
 import { CaptionStyleSettings } from './CaptionStyleSettings';
 import { StudioExportStatus } from './StudioExportStatus';
@@ -130,6 +139,9 @@ interface MediaJob {
   externalRenderer?: string;
   state: MediaJobState;
   brief?: string;
+  targetDurationSeconds?: number;
+  visualStyle?: string;
+  tone?: string;
   script?: string;
   /** Set once narration has been recorded; absolute path to the MP3. */
   narrationPath?: string;
@@ -227,7 +239,27 @@ export interface MediaStudioPanelProps {
    * podcast feed, Ancient Pathways episode, or existing job) rather than blank.
    */
   navContext?: Record<string, unknown> | null;
+  /**
+   * Opens Chat with a beginner-friendly guided video prompt so the user can
+   * talk through a story/script/format and deploy straight into Media Studio.
+   */
+  onStartGuidedChat?: (starterPrompt: string) => void;
+  /**
+   * Hands a planned video or recurring show concept over to Automation Center
+   * so it can be scheduled or triggered automatically.
+   */
+  onSendPlanToAutomation?: (plan: { name: string; description: string; instructions: string }) => void;
 }
+
+const GUIDED_MEDIA_CHAT_PROMPT =
+  'Help me plan and create a new video in Media Studio step by step. Ask me what the video is about, what length I want (15s hook, 30s/60s Short, 3 min explainer, 5-15 min deep dive, or custom), what visual style (Cinematic, Documentary, Anime, 3D Animated, Clean Explainer, Cyberpunk, Noir, Storybook, Retro, or custom), and what shape (16:9, 9:16, or 1:1). Once we agree, create it in Media Studio — or send it to Automation Center if I want it recurring.';
+
+const BEGINNER_VIDEO_STARTERS = [
+  { label: '⚡ 60s Vertical Short', lengthId: '60s', styleId: 'cinematic', toneId: 'energetic', ratio: '9:16' as const },
+  { label: '📊 3-Min Explainer', lengthId: '180s', styleId: 'modern_explainer', toneId: 'educational', ratio: '16:9' as const },
+  { label: '🌍 5-Min Documentary', lengthId: '300s', styleId: 'documentary', toneId: 'documentary', ratio: '16:9' as const },
+  { label: '✨ Animated Story', lengthId: '180s', styleId: 'anime', toneId: 'storytelling', ratio: '16:9' as const },
+] as const;
 
 const DIRECTOR_PRESETS = [
   { label: '🏛️ Ancient Egypt', genre: 'historical_epic', prompt: 'Imhotep unrolls the Great Pyramid blueprints under the golden dusk of Giza as the stone masons raise the massive granite pillars.' },
@@ -237,7 +269,7 @@ const DIRECTOR_PRESETS = [
   { label: '🕵️ Film Noir', genre: 'noir_thriller', prompt: 'Detective Malone sits in a smoke-filled office in 1948 when a mysterious shadowed figure slips a blackmail envelope under the door.' },
 ];
 
-export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext }) => {
+export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext, onStartGuidedChat, onSendPlanToAutomation }) => {
   const [confirmDialog, confirm] = useConfirmDestructive();
   const [jobs, setJobs] = useState<MediaJob[]>([]);
   // Workspace Mode: 'director' | 'timeline' | 'stage' | 'router' | 'ap' | 'storyboard' | 'diagnostics'
@@ -278,6 +310,11 @@ export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext }
   const [bgmTracks, setBgmTracks] = useState<Array<{ path: string; name: string }>>([]);
   const [foleyPreset, setFoleyPreset] = useState<'desert' | 'temple' | 'nile' | 'study' | 'none'>('desert');
   const [musicLoaded, setMusicLoaded] = useState<boolean>(false);
+  const [musicPrompt, setMusicPrompt] = useState<string>('');
+  const [musicStyle, setMusicStyle] = useState<MusicStyleId>('adventure');
+  const [musicDuration, setMusicDuration] = useState<number>(30);
+  const [musicGenerating, setMusicGenerating] = useState<boolean>(false);
+  const [musicNotice, setMusicNotice] = useState<string>('');
   const [deliveringFinished, setDeliveringFinished] = useState<boolean>(false);
 
   const loadMusicConfig = useCallback(async (folderOverride?: string) => {
@@ -333,6 +370,12 @@ export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext }
   const [title, setTitle] = useState('');
   const [format, setFormat] = useState<'short' | 'long'>('short');
   const [newOutputSpec, setNewOutputSpec] = useState(() => createStudioOutputSpec());
+  const [newBrief, setNewBrief] = useState('');
+  const [lengthPresetId, setLengthPresetId] = useState<string>('');
+  const [customLengthMinutes, setCustomLengthMinutes] = useState<number>(2);
+  const [stylePresetId, setStylePresetId] = useState<string>('');
+  const [customStyleText, setCustomStyleText] = useState<string>('');
+  const [tonePresetId, setTonePresetId] = useState<string>('');
   // "From a podcast…" — collapsed until asked for, so the ordinary create row
   // stays as simple as it was.
   const [feedOpen, setFeedOpen] = useState(false);
@@ -940,18 +983,81 @@ export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext }
     return null;
   };
 
+  const resolvedTargetSeconds = (): number | undefined => {
+    if (!lengthPresetId) return undefined;
+    if (lengthPresetId === 'custom') {
+      const sec = Math.round(Math.max(10, Math.min(3600, Number(customLengthMinutes || 1) * 60)));
+      return Number.isFinite(sec) ? sec : undefined;
+    }
+    return MEDIA_LENGTH_PRESETS.find(p => p.id === lengthPresetId)?.seconds;
+  };
+
+  const resolvedVisualStyle = (): string | undefined => {
+    if (!stylePresetId) return undefined;
+    if (stylePresetId === 'custom') return customStyleText.trim() || undefined;
+    return stylePresetId;
+  };
+
+  const applyBeginnerStarter = (starter: (typeof BEGINNER_VIDEO_STARTERS)[number]) => {
+    const preset = MEDIA_LENGTH_PRESETS.find(p => p.id === starter.lengthId);
+    const nextFormat = preset ? preset.format : 'short';
+    setLengthPresetId(starter.lengthId);
+    setFormat(nextFormat);
+    setStylePresetId(starter.styleId);
+    setTonePresetId(starter.toneId);
+    setNewOutputSpec(createStudioOutputSpec(starter.ratio, nextFormat));
+  };
+
+  const sendCurrentPlanToAutomation = () => {
+    if (!onSendPlanToAutomation) return;
+    const planTitle = title.trim() || 'Scheduled Media Studio Video';
+    const sec = resolvedTargetSeconds();
+    const lengthLabel = describeTargetDuration(sec, format);
+    const styleLabel = describeVisualStyle(resolvedVisualStyle());
+    const ratio = newOutputSpec.variants[0]?.aspectRatio || '16:9';
+    const briefText = newBrief.trim();
+    onSendPlanToAutomation({
+      name: `${planTitle} (Auto Video)`,
+      description: `Automated ${lengthLabel} ${ratio} video in ${styleLabel} style`,
+      instructions: [
+        `Create a new Media Studio video titled "${planTitle}" using media_create_job.`,
+        `Length: ${lengthLabel}${sec ? ` (targetDurationSeconds: ${sec})` : ''}.`,
+        `Aspect ratio: ${ratio}. Visual style: ${styleLabel}.`,
+        tonePresetId ? `Narrative tone: ${tonePresetId}.` : '',
+        briefText ? `Brief / topic notes: ${briefText}` : '',
+        'Draft the script and prepare it in Media Studio for my review and approval.',
+      ].filter(Boolean).join(' '),
+    });
+  };
+
   const create = async () => {
     const t = title.trim();
     if (!t || creatingVideo.current) return;
     creatingVideo.current = true;
     try {
+      const targetDurationSeconds = resolvedTargetSeconds();
+      const visualStyle = resolvedVisualStyle();
+      const brief = newBrief.trim() || undefined;
+      const tone = tonePresetId || undefined;
+      const effectiveFormat: 'short' | 'long' = targetDurationSeconds
+        ? (targetDurationSeconds > 90 ? 'long' : 'short')
+        : format;
+      const payload: Record<string, unknown> = {
+        title: t,
+        format: effectiveFormat,
+        outputSpec: { ...newOutputSpec, durationIntent: effectiveFormat },
+        ...(brief ? { brief } : {}),
+        ...(targetDurationSeconds ? { targetDurationSeconds } : {}),
+        ...(visualStyle ? { visualStyle } : {}),
+        ...(tone ? { tone } : {}),
+      };
       const result = await run('new', () => {
         if (!api()?.mediaCreate) throw new Error('Video creation is unavailable. Restart HomeBot and try again.');
-        return api().mediaCreate({ title: t, format,
-          outputSpec: { ...newOutputSpec, durationIntent: format } });
+        return api().mediaCreate(payload);
       }, 'Adding your video');
       if (result?.ok) {
         setTitle(current => current.trim() === t ? '' : current);
+        setNewBrief('');
         if (result.job?.id) {
           createdJobToFocus.current = result.job.id;
           setSelectedJobId(result.job.id);
@@ -3568,17 +3674,104 @@ ${shots.map((s, idx) => `
                         </button>
                       </div>
                       {bgmTracks.length > 0 && (
-                        <div style={{ maxHeight: 60, overflowY: 'auto', fontSize: '0.68rem', color: '#94a3b8', background: 'rgba(0,0,0,0.2)', padding: 4, borderRadius: 4 }}>
-                          {bgmTracks.slice(0, 5).map(t => (
-                            <div key={t.path} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              ♪ {t.name}
+                        <div style={{ maxHeight: 92, overflowY: 'auto', fontSize: '0.68rem', color: '#94a3b8', background: 'rgba(0,0,0,0.2)', padding: 4, borderRadius: 4 }}>
+                          {bgmTracks.slice(0, 8).map(t => (
+                            <div key={t.path} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginBottom: 2 }}>
+                              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                ♪ {t.name}
+                              </span>
+                              <button
+                                type="button"
+                                className="ms-btn"
+                                style={{ padding: '1px 6px', fontSize: '0.66rem', flexShrink: 0 }}
+                                onClick={() => void api()?.musicPlayTrack?.(t.path)}
+                              >
+                                ▶ Play
+                              </button>
                             </div>
                           ))}
-                          {bgmTracks.length > 5 && <div>…and {bgmTracks.length - 5} more</div>}
+                          {bgmTracks.length > 8 && <div>…and {bgmTracks.length - 8} more</div>}
                         </div>
                       )}
                     </div>
                   )}
+
+                  {/* Built-in Free Music Composer */}
+                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                    <div style={{ fontSize: '0.74rem', fontWeight: 600, marginBottom: 5 }}>
+                      🎼 Generate Free Soundtrack (Offline · MP3)
+                    </div>
+                    <input
+                      type="text"
+                      className="ms-input"
+                      style={{ width: '100%', fontSize: '0.72rem', padding: '4px 6px', marginBottom: 5 }}
+                      placeholder="Describe the music (e.g. playful Galilee theme for Leila & Flappy)..."
+                      value={musicPrompt}
+                      onChange={e => setMusicPrompt(e.target.value)}
+                    />
+                    <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <select
+                        className="ms-select"
+                        style={{ flex: 1, fontSize: '0.72rem', padding: '3px 5px' }}
+                        value={musicStyle}
+                        onChange={e => setMusicStyle(e.target.value as MusicStyleId)}
+                      >
+                        {MUSIC_STYLE_PRESETS.map(p => (
+                          <option key={p.id} value={p.id}>{p.label}</option>
+                        ))}
+                      </select>
+                      <select
+                        className="ms-select"
+                        style={{ width: 72, fontSize: '0.72rem', padding: '3px 5px' }}
+                        value={musicDuration}
+                        onChange={e => setMusicDuration(Number(e.target.value))}
+                      >
+                        <option value={15}>15s</option>
+                        <option value={30}>30s</option>
+                        <option value={60}>60s</option>
+                        <option value={120}>2 min</option>
+                      </select>
+                      <button
+                        type="button"
+                        className="ms-btn ms-btn-primary"
+                        style={{ padding: '3px 9px', fontSize: '0.72rem' }}
+                        disabled={musicGenerating}
+                        onClick={async () => {
+                          const promptToUse = musicPrompt.trim() || `${job?.title || 'Episode'} background music`;
+                          setMusicGenerating(true);
+                          setMusicNotice('');
+                          try {
+                            const res = await api()?.musicGenerate?.({
+                              prompt: promptToUse,
+                              title: job?.title ? `${job.title} Theme` : undefined,
+                              style: musicStyle,
+                              durationSeconds: musicDuration,
+                              outputDir: bgmFolder || undefined,
+                            });
+                            if (res?.ok && res.track) {
+                              setBgmEnabled(true);
+                              setBgmFolder(res.track.folder);
+                              await api()?.mediaSaveMusicConfig?.({ enabled: true, folder: res.track.folder });
+                              await loadMusicConfig(res.track.folder);
+                              setMusicNotice(`Saved ${res.track.fileName} (${res.track.durationSeconds}s, ${res.track.bpm} BPM)`);
+                              setMusicPrompt('');
+                            } else {
+                              setMusicNotice(res?.error || 'Could not generate track.');
+                            }
+                          } catch (err: any) {
+                            setMusicNotice(err?.message || 'Could not generate track.');
+                          } finally {
+                            setMusicGenerating(false);
+                          }
+                        }}
+                      >
+                        {musicGenerating ? 'Composing…' : '✨ Generate'}
+                      </button>
+                    </div>
+                    {musicNotice && (
+                      <p style={{ fontSize: '0.68rem', color: '#10b981', margin: '4px 0 0' }}>{musicNotice}</p>
+                    )}
+                  </div>
 
                   <div className="ms-nle-field-row" style={{ marginTop: 8 }}>
                     <span className="ms-nle-field-label">BGM Ducking:</span>
@@ -6121,6 +6314,7 @@ ${shots.map((s, idx) => `
             aria-selected={activeWorkspace === 'director'}
             className={`ms-workspace-tab ${activeWorkspace === 'director' ? 'active' : ''}`}
             onClick={() => setActiveWorkspace('director')}
+            title="Start here — create videos, generate scripts & voiceovers, and review previews"
           >
             <span className="ms-tab-icon">🎬</span>
             <span className="ms-tab-name">Projects</span>
@@ -6137,6 +6331,7 @@ ${shots.map((s, idx) => `
                 loadStoryboardProjects();
               }
             }}
+            title="Break a story into visual shots, captions, and camera framing"
           >
             <span className="ms-tab-icon">🎨</span>
             <span className="ms-tab-name">Storyboard</span>
@@ -6148,6 +6343,7 @@ ${shots.map((s, idx) => `
             aria-selected={activeWorkspace === 'timeline'}
             className={`ms-workspace-tab ${activeWorkspace === 'timeline' ? 'active' : ''}`}
             onClick={() => setActiveWorkspace('timeline')}
+            title="Adjust clip timing, color grade, and export specific ranges"
           >
             <span className="ms-tab-icon">✂️</span>
             <span className="ms-tab-name">Timeline</span>
@@ -6158,6 +6354,7 @@ ${shots.map((s, idx) => `
             aria-selected={activeWorkspace === 'stage'}
             className={`ms-workspace-tab ${activeWorkspace === 'stage' ? 'active' : ''}`}
             onClick={() => setActiveWorkspace('stage')}
+            title="Preview multi-plane framing and lighting for animated scenes"
           >
             <span className="ms-tab-icon">🎭</span>
             <span className="ms-tab-name">Stage</span>
@@ -6174,6 +6371,7 @@ ${shots.map((s, idx) => `
                 loadMovieProjects();
               }
             }}
+            title="Choose which image or video engine generates visuals for each shot"
           >
             <span className="ms-tab-icon">⚡</span>
             <span className="ms-tab-name">Movie Router</span>
@@ -6189,6 +6387,7 @@ ${shots.map((s, idx) => `
                 openApSection();
               }
             }}
+            title="Ancient Pathways series episodes, scripts, and character tools"
           >
             <span className="ms-tab-icon">🏛️</span>
             <span className="ms-tab-name">Ancient Pathways</span>
@@ -6200,6 +6399,7 @@ ${shots.map((s, idx) => `
             aria-selected={activeWorkspace === 'diagnostics'}
             className={`ms-workspace-tab ${activeWorkspace === 'diagnostics' ? 'active' : ''}`}
             onClick={() => setActiveWorkspace('diagnostics')}
+            title="Check which video, audio, and image tools are installed and ready"
           >
             <span className="ms-tab-icon">🏥</span>
             <span className="ms-tab-name">Diagnostics</span>
@@ -6251,6 +6451,21 @@ ${shots.map((s, idx) => `
                   newVideoTitle.current?.scrollIntoView({ block: 'center', behavior: 'auto' });
                   newVideoTitle.current?.focus({ preventScroll: true });
                 }}>Start a new video</button>
+                {onStartGuidedChat && (
+                  <button
+                    type="button"
+                    className="ms-btn ms-btn--chat"
+                    onClick={() => onStartGuidedChat(GUIDED_MEDIA_CHAT_PROMPT)}
+                    title="Talk through your video idea in Chat and deploy it straight into Media Studio"
+                  >
+                    💬 Plan &amp; Create in Chat
+                  </button>
+                )}
+              </div>
+              <div className="ms-beginner-steps" aria-label="Video creation steps">
+                <span><strong>1.</strong> Pitch in Chat or type a title</span>
+                <span><strong>2.</strong> Draft script, voice &amp; scenes</span>
+                <span><strong>3.</strong> Preview &amp; approve to export</span>
               </div>
               <p className="ms-workflow-note">You review the result before approving. Uploading is a separate action.</p>
             </div>
@@ -6313,7 +6528,11 @@ ${shots.map((s, idx) => `
             <select
               className="ms-select"
               value={format}
-              onChange={e => setFormat(e.target.value as 'short' | 'long')}
+              onChange={e => {
+                const next = e.target.value as 'short' | 'long';
+                setFormat(next);
+                setLengthPresetId('');
+              }}
               aria-label="Video format"
             >
               <option value="short">Short (30–60s)</option>
@@ -6322,6 +6541,153 @@ ${shots.map((s, idx) => `
             <button className="ms-btn ms-btn--primary" onClick={create} disabled={!title.trim() || busy === 'new'}>
               Add video
             </button>
+          </div>
+
+          <div className="ms-beginner-customizer" aria-label="Customize length, style, shape, and tone">
+            <div className="ms-preset-chips">
+              <span className="ms-customizer-label">Quick start:</span>
+              {BEGINNER_VIDEO_STARTERS.map(starter => (
+                <button
+                  key={starter.label}
+                  type="button"
+                  className="ms-preset-chip"
+                  onClick={() => applyBeginnerStarter(starter)}
+                >
+                  {starter.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="ms-customizer-grid">
+              <label className="ms-customizer-field">
+                <span>Exact length</span>
+                <select
+                  className="ms-select"
+                  aria-label="Target video length"
+                  value={lengthPresetId}
+                  onChange={e => {
+                    const id = e.target.value;
+                    setLengthPresetId(id);
+                    const preset = MEDIA_LENGTH_PRESETS.find(p => p.id === id);
+                    if (preset) setFormat(preset.format);
+                    else if (id === 'custom') setFormat(customLengthMinutes * 60 > 90 ? 'long' : 'short');
+                  }}
+                >
+                  <option value="">Default ({format === 'long' ? '5–12 min' : '30–60s'})</option>
+                  {MEDIA_LENGTH_PRESETS.map(p => (
+                    <option key={p.id} value={p.id}>{p.label}</option>
+                  ))}
+                  <option value="custom">Custom length…</option>
+                </select>
+              </label>
+
+              {lengthPresetId === 'custom' && (
+                <label className="ms-customizer-field">
+                  <span>Custom minutes</span>
+                  <input
+                    className="ms-input"
+                    type="number"
+                    min={0.25}
+                    max={60}
+                    step={0.25}
+                    aria-label="Custom length in minutes"
+                    value={customLengthMinutes}
+                    onChange={e => {
+                      const mins = Number(e.target.value);
+                      setCustomLengthMinutes(mins);
+                      if (Number.isFinite(mins)) setFormat(mins * 60 > 90 ? 'long' : 'short');
+                    }}
+                  />
+                </label>
+              )}
+
+              <label className="ms-customizer-field">
+                <span>Visual style</span>
+                <select
+                  className="ms-select"
+                  aria-label="Visual style"
+                  value={stylePresetId}
+                  onChange={e => setStylePresetId(e.target.value)}
+                >
+                  <option value="">Default (Cinematic Film)</option>
+                  {MEDIA_STYLE_PRESETS.map(s => (
+                    <option key={s.id} value={s.id}>{s.icon} {s.label}</option>
+                  ))}
+                  <option value="custom">✏️ Custom style…</option>
+                </select>
+              </label>
+
+              <label className="ms-customizer-field">
+                <span>Video shape</span>
+                <select
+                  className="ms-select"
+                  aria-label="Video aspect ratio"
+                  value={newOutputSpec.variants[0]?.aspectRatio || '16:9'}
+                  onChange={e => setNewOutputSpec(createStudioOutputSpec(e.target.value as '16:9' | '9:16' | '1:1', format))}
+                >
+                  {MEDIA_SHAPE_PRESETS.map(shape => (
+                    <option key={shape.ratio} value={shape.ratio}>{shape.label}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="ms-customizer-field">
+                <span>Tone &amp; voice feel</span>
+                <select
+                  className="ms-select"
+                  aria-label="Narrative tone"
+                  value={tonePresetId}
+                  onChange={e => setTonePresetId(e.target.value)}
+                >
+                  <option value="">Default (Engaging &amp; Clear)</option>
+                  {MEDIA_TONE_PRESETS.map(t => (
+                    <option key={t.id} value={t.id}>{t.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {stylePresetId === 'custom' && (
+              <label className="ms-customizer-field ms-customizer-full">
+                <span>Describe your custom visual style</span>
+                <input
+                  className="ms-input"
+                  type="text"
+                  aria-label="Custom visual style prompt"
+                  placeholder="e.g. claymation stop-motion, warm golden lighting, hand-crafted miniatures"
+                  value={customStyleText}
+                  onChange={e => setCustomStyleText(e.target.value)}
+                />
+              </label>
+            )}
+
+            <label className="ms-customizer-field ms-customizer-full">
+              <span>What should this video cover? (optional)</span>
+              <textarea
+                className="ms-input ms-brief-input"
+                rows={2}
+                aria-label="Video brief or notes"
+                placeholder="Drop in key points, scenes, audience, or paste an outline from Chat…"
+                value={newBrief}
+                onChange={e => setNewBrief(e.target.value)}
+              />
+            </label>
+
+            {onSendPlanToAutomation && (
+              <div className="ms-customizer-footer">
+                <span className="ms-customizer-hint">
+                  Want this video style on a recurring schedule (e.g. daily/weekly)?
+                </span>
+                <button
+                  type="button"
+                  className="ms-btn"
+                  onClick={sendCurrentPlanToAutomation}
+                  title="Send this video plan to Automation Center to schedule or trigger automatically"
+                >
+                  ⚡ Send Plan to Automation Center
+                </button>
+              </div>
+            )}
           </div>
 
           <details className="ms-tools-disclosure">

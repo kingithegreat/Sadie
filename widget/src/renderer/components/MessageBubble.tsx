@@ -691,6 +691,7 @@ export function MessageBubble({
   onReact,
   onEdit,
   onSendToMediaStudio,
+  onSendToAutomation,
 }: {
   message: ChatMessage;
   onCancel: (assistantId: string) => void;
@@ -701,6 +702,7 @@ export function MessageBubble({
   onReact?: (messageId: string, emoji: string) => void;
   onEdit?: (messageId: string, newContent: string) => void;
   onSendToMediaStudio?: (message: ChatMessage) => void;
+  onSendToAutomation?: (message: ChatMessage) => void;
 }) {
   const isUser = message.role === "user";
   const isAssistant = message.role === "assistant";
@@ -747,11 +749,13 @@ export function MessageBubble({
         setTimeout(() => editRef.current?.focus(), 50);
       }});
     }
-    // An idea brainstormed in chat can become a Media Studio job without
-    // retyping it. User messages only: the idea is the user's own words, and
-    // the brief contract (chat-idea.ts) is built on that.
-    if (isUser && onSendToMediaStudio && hasContent) {
+    // Ideas or refined plans brainstormed in chat can be sent straight to
+    // Media Studio or Automation Center in one click.
+    if ((isUser || isAssistant) && onSendToMediaStudio && hasContent) {
       items.push({ label: 'Make a video from this', icon: <Icon name="video" />, action: () => onSendToMediaStudio(message) });
+    }
+    if ((isUser || isAssistant) && onSendToAutomation && hasContent) {
+      items.push({ label: 'Turn into automation', icon: <Icon name="zap" />, action: () => onSendToAutomation(message) });
     }
     if (onBookmark && message.id) {
       items.push({ label: message.bookmarked ? 'Remove bookmark' : 'Bookmark', icon: <Icon name={message.bookmarked ? 'starFilled' : 'star'} />, action: () => onBookmark(message.id!) });
@@ -767,7 +771,7 @@ export function MessageBubble({
       items.push({ label: 'Regenerate', icon: <Icon name="refresh" />, action: () => onRetry(message.id!) });
     }
     return items;
-  }, [message, isAssistant, state, speaking, onRetry, onBookmark, onSendToMediaStudio, hasContent]);
+  }, [message, isUser, isAssistant, state, speaking, onRetry, onBookmark, onSendToMediaStudio, onSendToAutomation, hasContent]);
 
   const handleCopyMessage = useCallback(async () => {
     if (!message.content) return;
