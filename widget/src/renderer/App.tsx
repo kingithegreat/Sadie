@@ -167,7 +167,7 @@ const App: React.FC<AppProps> = ({ initialMessages }) => {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [notifHistoryOpen, setNotifHistoryOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const [widgetMode, setWidgetMode] = useState(true); // Start in widget mode
+  const [widgetMode, setWidgetMode] = useState(false); // Start as a normal desktop window
   const [uncensoredMode, setUncensoredMode] = useState(true);
   const { toasts, addToast, dismissToast, history: notifHistory, clearHistory: clearNotifHistory } = useToasts();
   const ollamaToastRef = useRef<string | null>(null);
@@ -1994,6 +1994,12 @@ const App: React.FC<AppProps> = ({ initialMessages }) => {
     }, 100);
   }, [handleSendMessage]);
 
+  // Hand a planned Media Studio video or recurring series over to Automation Center.
+  const handleSendPlanToAutomation = useCallback((plan: { name: string; description: string; instructions: string }) => {
+    setNavContext(plan);
+    setMode('automation');
+  }, []);
+
   /**
    * Handle confirmation rejection
    */
@@ -2105,24 +2111,11 @@ const App: React.FC<AppProps> = ({ initialMessages }) => {
             >&#x2699;</button>
             <button
               type="button"
-              onClick={() => window.electron?.minimizeWindow?.()}
-              title="Minimize"
-              aria-label="Minimize"
-            >&#x2013;</button>
-            <button
-              type="button"
               className="expand-btn"
               onClick={handleToggleWidgetMode}
               title="Expand to full window"
               aria-label="Expand"
             >&#x26F6;</button>
-            <button
-              type="button"
-              className="close-btn"
-              onClick={() => window.electron?.closeWindow?.()}
-              title="Close"
-              aria-label="Close"
-            >&#x2715;</button>
           </div>
         </div>
       )}
@@ -2143,44 +2136,7 @@ const App: React.FC<AppProps> = ({ initialMessages }) => {
         </div>
       )}
 
-      {/* Expanded mode: custom titlebar with collapse button */}
-      {!widgetMode && (
-        <div className="widget-titlebar expanded-titlebar">
-          <div className="widget-titlebar-brand">
-            <Logo className="header-logo" size={22} />
-            <span className={`widget-status-dot${status.ollama === 'offline' ? ' disconnected' : ''}`} />
-            <h1>HomeBot</h1>
-          </div>
-          <div className="widget-titlebar-controls">
-            <button
-              type="button"
-              className="expand-btn"
-              onClick={handleToggleWidgetMode}
-              title="Collapse to widget"
-              aria-label="Collapse to widget"
-            >&#x25A3;</button>
-            <button
-              type="button"
-              onClick={() => window.electron?.minimizeWindow?.()}
-              title="Minimize"
-              aria-label="Minimize"
-            >&#x2013;</button>
-            <button
-              type="button"
-              onClick={() => window.electron?.maximizeWindow?.()}
-              title="Maximize"
-              aria-label="Maximize"
-            >&#x25A1;</button>
-            <button
-              type="button"
-              className="close-btn"
-              onClick={() => window.electron?.closeWindow?.()}
-              title="Close"
-              aria-label="Close"
-            >&#x2715;</button>
-          </div>
-        </div>
-      )}
+      {/* Native OS titlebar handles Minimize / Maximize (Snap Layouts) / Close in normal desktop mode */}
 
       {/* Conversation Sidebar */}
       <ErrorBoundary zone="Sidebar">
@@ -2383,7 +2339,11 @@ const App: React.FC<AppProps> = ({ initialMessages }) => {
         </Suspense>
       ) : ActiveModuleView ? (
         <Suspense fallback={<div className="mode-loading">Loading...</div>}>
-          <ActiveModuleView navContext={navContext} onStartGuidedChat={handleStartGuidedChat} />
+          <ActiveModuleView
+            navContext={navContext}
+            onStartGuidedChat={handleStartGuidedChat}
+            onSendPlanToAutomation={handleSendPlanToAutomation}
+          />
         </Suspense>
       ) : mode === 'modules' || isBundledModuleMode(mode) ? (
         <Suspense fallback={<div className="mode-loading">Loading...</div>}>

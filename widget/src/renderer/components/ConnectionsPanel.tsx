@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import '../styles/connections-panel.css';
 import YouTubeConnectionCard from './YouTubeConnectionCard';
+import GoogleDriveConnectionCard from './GoogleDriveConnectionCard';
 import {
   CONNECTIONS,
   buildServerConfig,
@@ -158,6 +159,7 @@ export const ConnectionsPanel: React.FC<ConnectionsPanelProps> = ({ navContext }
       )}
 
       <div className="cnx-list">
+        <GoogleDriveConnectionCard />
         <YouTubeConnectionCard />
         {CONNECTIONS.map((entry) => {
           const configured = configuredServers.get(entry.serverName);

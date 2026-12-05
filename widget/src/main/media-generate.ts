@@ -27,6 +27,7 @@ import { generateFromCustomLLM } from './custom-llm-client';
 import { MEDIA_RESEARCH_PATH } from './n8n-media-workflows';
 import type { MediaJob } from './media-studio';
 import { homebotWebhookHeaders } from './webhook-auth';
+import { resolveToneGuidance } from '../shared/media-styles';
 
 /** Where the text came from, so a caller can say so rather than guess. */
 export interface GeneratedText {
@@ -191,6 +192,18 @@ const TARGET_WORDS: Record<string, string> = {
   long: 'about 800-1200 words, which is roughly 6-9 minutes read aloud',
 };
 
+function targetWordsForJob(job: MediaJob): string {
+  const sec = job.targetDurationSeconds;
+  if (typeof sec === 'number' && Number.isFinite(sec) && sec >= 10) {
+    const center = Math.max(25, Math.round((sec / 60) * 150));
+    const low = Math.max(20, Math.round(center * 0.85));
+    const high = Math.round(center * 1.15);
+    const label = sec < 90 ? `${Math.round(sec)} seconds` : `${(sec / 60).toFixed(sec % 60 === 0 ? 0 : 1)} minutes`;
+    return `about ${low}-${high} words, which is roughly ${label} read aloud`;
+  }
+  return TARGET_WORDS[job.format] ?? TARGET_WORDS.short;
+}
+
 /**
  * Ask the n8n research workflow for real sources.
  *
@@ -232,7 +245,7 @@ async function researchViaN8n(topic: string): Promise<{ text: string; sources: s
  */
 export async function generateResearch(job: MediaJob): Promise<GeneratedText> {
   const topic = [job.title, job.brief].filter(Boolean).join(' — ');
-  const isLong = job.format === 'long';
+  const isLong = job.format === 'long' || (job.targetDurationSeconds ?? 0) > 90;
 
   const fetched = await researchViaN8n(topic);
   if (fetched) {
@@ -270,14 +283,16 @@ export async function generateResearch(job: MediaJob): Promise<GeneratedText> {
 
 /** Narration script from a research brief. */
 export async function generateScript(job: MediaJob, research: string): Promise<GeneratedText> {
+  const toneGuidance = resolveToneGuidance(job.tone);
   const prompt = [
     `Working title: ${job.title}`,
     job.brief ? `Brief: ${job.brief}` : '',
+    toneGuidance ? `Tone & pacing: ${toneGuidance}` : '',
     '',
     'Research:',
     research,
     '',
-    `Write the narration. Length: ${TARGET_WORDS[job.format] ?? TARGET_WORDS.short}.`,
+    `Write the narration. Length: ${targetWordsForJob(job)}.`,
     'Stay strictly on the title and brief — cut anything that wanders off them.',
   ].filter(Boolean).join('\n');
   return generateText(SCRIPT_SYSTEM, prompt);
@@ -298,11 +313,22 @@ export function checkScript(job: MediaJob, script: string): string[] {
   const seconds = estimateSpokenSeconds(script);
 
   if (!script.trim()) problems.push('The script is empty.');
-  if (job.format === 'short' && seconds > 75) {
-    problems.push(`About ${seconds}s spoken — too long for a short (aim under 60s).`);
-  }
-  if (job.format === 'long' && seconds < 180) {
-    problems.push(`About ${seconds}s spoken — short for a long-form video (aim over 5 minutes).`);
+  if (typeof job.targetDurationSeconds === 'number' && Number.isFinite(job.targetDurationSeconds) && job.targetDurationSeconds >= 10) {
+    const target = job.targetDurationSeconds;
+    const minOk = Math.max(8, Math.round(target * 0.45));
+    const maxOk = Math.round(target * 1.55) + 10;
+    if (seconds > maxOk) {
+      problems.push(`About ${seconds}s spoken — longer than your ${target}s target.`);
+    } else if (seconds < minOk) {
+      problems.push(`About ${seconds}s spoken — shorter than your ${target}s target.`);
+    }
+  } else {
+    if (job.format === 'short' && seconds > 75) {
+      problems.push(`About ${seconds}s spoken — too long for a short (aim under 60s).`);
+    }
+    if (job.format === 'long' && seconds < 180) {
+      problems.push(`About ${seconds}s spoken — short for a long-form video (aim over 5 minutes).`);
+    }
   }
   // The model was told to drop these; catching it here is cheaper than
   // discovering it in a rendered video.

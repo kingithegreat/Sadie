@@ -1212,9 +1212,11 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
     return { calls: [{ name: 'email_list', arguments: { limit } }] };
   }
 
-  // SEARCH intents (local file search)
-  if (/\b(find|search\s+(?:for)?|look\s+(?:for)?|locate|where\s+is)\b.{0,30}\b(file|folder|document|pdf|docx?|spreadsheet|image|photo|video|mp3|zip)\b/i.test(m) ||
-      /\b(find|search|locate)\b.{0,20}\b(on\s+(?:my\s+)?(?:computer|pc|disk|drive|machine))\b/i.test(m)) {
+  // SEARCH intents (local file search — never hijack Google Drive / Docs queries)
+  const isGoogleDriveQuery = /\b(google\s*drive|g-?drive|google\s*docs?|google\s*sheets?|google\s*slides?|my\s*drive)\b/i.test(m);
+  if (!isGoogleDriveQuery && (
+      /\b(find|search\s+(?:for)?|look\s+(?:for)?|locate|where\s+is)\b.{0,30}\b(file|folder|document|pdf|docx?|spreadsheet|image|photo|video|mp3|zip)\b/i.test(m) ||
+      /\b(find|search|locate)\b.{0,20}\b(on\s+(?:my\s+)?(?:computer|pc|disk|drive|machine))\b/i.test(m))) {
     const queryMatch =
       userMessage.match(/(?:find|search\s+for?|locate)\s+["']?(.+?)["']?\s*(?:on\s+my|in\s+my|file|$)/i) ||
       userMessage.match(/(?:where\s+is|find)\s+["']?(.+?)["']?/i);
@@ -1222,12 +1224,9 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
     if (query) return { calls: [{ name: 'find_files', arguments: { query, limit: 30 } }] };
   }
 
-  // PLANNING intents
-  if (/\b(make\s+a\s+plan|create\s+a\s+plan|help\s+me\s+plan|plan\s+(?:out|for|to)|what\s+steps|how\s+(?:do|should)\s+(?:i|we)\s+(do|accomplish|achieve|complete|start))\b/i.test(m)) {
-    const goalMatch = userMessage.match(/\b(?:plan|plans?)?\s*(?:for|to|how\s+to)?\s*(.{5,})/i);
-    const goal = goalMatch ? goalMatch[1].trim().replace(/\?$/, '') : userMessage;
-    return { calls: [{ name: 'plan_task', arguments: { goal, steps: [] } }] };
-  }
+  // PLANNING intents — let the LLM converse and generate actual steps (never
+  // fast-path plan_task with an empty `steps: []`, which always fails validation
+  // and hijacks guided builders like Media Studio "Plan & Create in Chat").
   if (/\b(show|list|get|view)\b.{0,20}\bplans?\b/i.test(m) ||
       /\bwhat\s+plans?\s+do\s+i\s+have\b/i.test(m)) {
     return { calls: [{ name: 'get_plans', arguments: { limit: 5 } }] };
@@ -1401,10 +1400,11 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
     if (code) return { calls: [{ name: 'run_code', arguments: { language: lang, code } }] };
   }
 
-  // IMAGE GENERATION intents
-  if (/\b(draw|generate|create|make|paint|sketch|render|design)\b.{0,30}\b(image|picture|photo|illustration|art|portrait|wallpaper|logo|icon|scene)\b/i.test(m) ||
+  // IMAGE GENERATION intents (don't hijack Media Studio video/episode requests)
+  if (!/\b(media\s*studio|video|videos|episode|storyboard|movie)\b/i.test(m) && (
+      /\b(draw|generate|create|make|paint|sketch|render|design)\b.{0,30}\b(image|picture|photo|illustration|art|portrait|wallpaper|logo|icon|scene)\b/i.test(m) ||
       /\b(image|picture|photo|illustration)\b.{0,20}\b(of|showing|with|featuring)\b/i.test(m) ||
-      /^(draw|paint|sketch|generate\s+(?:an?\s+)?image\s+of)\s+/i.test(m)) {
+      /^(draw|paint|sketch|generate\s+(?:an?\s+)?image\s+of)\s+/i.test(m))) {
     const prompt = userMessage
       .replace(/^(draw|generate|create|make|paint|sketch|render|design)\s*(me\s*)?(an?\s*|a\s+)?/i, '')
       .trim();
@@ -1442,13 +1442,13 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
     return { calls: [{ name: 'web_search', arguments: { query: q, maxResults: 5, fetchTopResult: true } }] };
   }
 
-  // WEB SEARCH intents — be careful not to match "what is this document" etc.
-  if (/\b(search for|look up|tell me about|google)\b/i.test(m)) {
+  // WEB SEARCH intents — be careful not to match "what is this document" or Google Drive/Docs queries.
+  if (!isGoogleDriveQuery && /\b(search for|look up|tell me about|google)\b/i.test(m)) {
     const q = userMessage.trim();
     return { calls: [{ name: 'web_search', arguments: { query: q, maxResults: 5, fetchTopResult: true } }] };
   }
-  // "who is X" / "what is X" — only match if no document/file words nearby
-  if (/\b(who is|what is|find)\b/i.test(m) &&
+  // "who is X" / "what is X" — only match if no document/file/Drive words nearby
+  if (!isGoogleDriveQuery && /\b(who is|what is|find)\b/i.test(m) &&
       !/\b(this|document|doc|file|pdf|cv|resume|report|letter)\b/i.test(m)) {
     const q = userMessage.trim();
     return { calls: [{ name: 'web_search', arguments: { query: q, maxResults: 5, fetchTopResult: true } }] };
@@ -1849,7 +1849,10 @@ export function detectToolCategories(message: string): string[] {
 
   if (/\b(weather|temperature|forecast|rain|snow|wind|humidity)\b/.test(m)) cats.add('web');
   if (/\b(file|folder|directory|create|write|read|delete|move|copy|rename|save|open|desktop|documents|downloads)\b/.test(m)) cats.add('filesystem');
-  if (/\b(search|google|look\s*up|web|browse|url|http|news|headline)\b/.test(m)) cats.add('web');
+  if (/\b(search|look\s*up|web|browse|url|http|news|headline)\b/.test(m)
+    || (/\bgoogle\b/.test(m) && !/\bgoogle\s*(drive|docs?|sheets?|slides?)\b/.test(m))) {
+    cats.add('web');
+  }
   // "Search my project for all TODO comments" — "search" alone routes to
   // 'web', and nothing else in the sentence says files, so the turn went out
   // offering web tools for what is really a grep over local code. A named
@@ -1884,7 +1887,6 @@ export function detectToolCategories(message: string): string[] {
     || /media\s*studio/.test(m)
     || /story\s*board/.test(m)) {
     cats.add('media');
-    cats.add('system');
   }
   if (/\b(process|task\s*manager|kill|cpu|ram|memory\s*usage)\b/.test(m)) cats.add('system');
   // Arithmetic produced NO category at all, so a turn asking one went out with
@@ -1910,6 +1912,13 @@ export function detectToolCategories(message: string): string[] {
   // Plurals matter: "show me my deals" is the natural phrasing and \bdeal\b
   // does not match it — caught by the tests, not by reading the regex.
   if (/\b(crm|compan(y|ies)|contacts?|deals?|pipelines?|leads?|clients?|customers?|prospects?|invoices?)\b/.test(m)) cats.add('crm');
+  if (/\b(google\s*drive|g-?drive|my\s*drive|in\s*drive|from\s*drive|on\s*drive|check\s+(?:my\s+)?drive|google\s*docs?|google\s*sheets?|google\s*slides?)\b/.test(m)
+    || (/\bdrive\b/.test(m) && /\b(check|search|find|list|read|open|folder|file|doc|docs|sheet|script|episode|notes?)\b/.test(m))) {
+    cats.add('gdrive');
+  }
+  if (/\b(music|song|songs|beat|beats|soundtrack|bgm|background\s+music|jingle|melody|lofi|lo-fi|synthwave|instrumental|compose|theme\s+song|theme\s+music|backing\s+track)\b/.test(m)) {
+    cats.add('music');
+  }
   if (/\b(document|pdf|docx?|summarize|parse|rag|index)\b/.test(m)) cats.add('document');
   if (/\b(image|picture|photo|draw|generate|paint|vision|screenshot|describe)\b/.test(m)) cats.add('vision');
   // "screenshot" is the most specific word a user can type for the screenshot
@@ -1942,6 +1951,20 @@ export function detectToolCategories(message: string): string[] {
 
   // When nothing matched or too many categories, return empty so the caller
   // falls back to the core tool set instead of sending all 80+ tools.
+  // Exception: explicit Google Drive requests often combine verbs like "read",
+  // "script", or "doc" that trigger 4+ categories; preserve gdrive (and media/system if present).
+  if (cats.size > 3 && cats.has('gdrive')) {
+    const prioritised = ['gdrive'];
+    if (cats.has('media')) prioritised.push('media');
+    if (cats.has('filesystem')) prioritised.push('filesystem');
+    return prioritised;
+  }
+  if (cats.size > 3 && cats.has('music')) {
+    const prioritised = ['music'];
+    if (cats.has('media')) prioritised.push('media');
+    if (cats.has('filesystem')) prioritised.push('filesystem');
+    return prioritised;
+  }
   if (cats.size === 0 || cats.size > 3) return [];
   return Array.from(cats);
 }

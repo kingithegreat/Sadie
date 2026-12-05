@@ -479,3 +479,47 @@ describe('persisted-state migration — the removed analysing state', () => {
     expect(readJobs()[0].state).toBe('script_qa');
   });
 });
+
+describe('chat-friendly aspectRatio and outputSpec normalization', () => {
+  it('accepts shorthand aspectRatio="9:16" and sets valid 1080x1920 portrait outputSpec', async () => {
+    const res: any = await call('media_create_job', {
+      title: 'NZ Coalition Commitments Short',
+      targetDurationSeconds: 60,
+      visualStyle: 'modern_explainer',
+      tone: 'educational',
+      aspectRatio: '9:16',
+    });
+    expect(res.success).toBe(true);
+    const job = readJobs()[0];
+    expect(job.outputSpec?.variants[0]).toMatchObject({
+      id: 'portrait',
+      aspectRatio: '9:16',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+    });
+  });
+
+  it('auto-fixes swapped landscape dimensions when a chat model passes portrait 9:16 outputSpec', async () => {
+    const res: any = await call('media_create_job', {
+      title: 'Portrait Auto-Fix',
+      targetDurationSeconds: 60,
+      outputSpec: {
+        schemaVersion: 1,
+        durationIntent: 'short',
+        variants: [
+          { id: 'portrait', aspectRatio: '9:16', width: 1920, height: 1080, fps: 30 },
+        ],
+      },
+    });
+    expect(res.success).toBe(true);
+    const job = readJobs()[0];
+    expect(job.outputSpec?.variants[0]).toMatchObject({
+      id: 'portrait',
+      aspectRatio: '9:16',
+      width: 1080,
+      height: 1920,
+      fps: 30,
+    });
+  });
+});

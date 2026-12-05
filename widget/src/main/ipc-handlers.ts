@@ -35,7 +35,8 @@ import {
   settingsWithoutCredentials,
   getDefaultSettings
 } from './config-manager';
-import { fetchAvailableCustomModels, generateFromCustomLLM, resolveDeepseekModels, resolveGeminiModels } from './custom-llm-client';
+import { fetchAvailableCustomModels, generateFromCustomLLM, resolveDeepseekModels, resolveGeminiModels, streamFromCustomLLM } from './custom-llm-client';
+import { createCustomToolRoundTrip } from './custom-tool-round-trip';
 import { assertProviderOnlineAccess } from './utils/provider-network-policy';
 import { resolveDiscoveryPayload } from './discovery-payload';
 import { getMediaCapabilityRegistry } from './provider-capability-registry';
@@ -43,8 +44,8 @@ import { checkSubscriptionCliStatus } from './subscription-cli-status';
 import { fetchPageContentHandler } from './tools/browser';
 import { setSearxngUrl, setTavilyApiKey, setSerperApiKey, setStableHordeApiKey, webToolHandlers, describeImageGenerationRoute, getSDCppDir, findSDCppBinary, findSDCppModel } from './tools/web';
 import { ragToolHandlers } from './tools/rag';
-import { setUncensoredMode, getUncensoredMode as routerGetUncensoredMode, ensureHydrated, clearHistory, resyncHistoryFromStore, requestConfirmationFrom } from './message-router';
-import { getAllToolDefinitions, executeTool, getFocusedOllamaTools, registerTool } from './tools/index';
+import { setUncensoredMode, getUncensoredMode as routerGetUncensoredMode, ensureHydrated, clearHistory, resyncHistoryFromStore, requestConfirmationFrom, detectToolCategories } from './message-router';
+import { getAllToolDefinitions, executeTool, getFocusedOllamaTools, getFocusedToolDefinitions, registerTool } from './tools/index';
 import { registerAutomationRunner, registerAutomationTierProvider } from './tools/automation';
 import type { ToolContext } from './tools/index';
 import { detectGpuVram, recommendConfig } from './moa';
@@ -2476,18 +2477,71 @@ ${buildImproveUserPrompt(draft)}`,
     }
 
     if (!useN8n && !resultText) {
-      // ── LLM execution: prefer cloud API, fall back to Ollama ──
+      // ── LLM execution: prefer cloud API (with HomeBot tools!), fall back to Ollama ──
       const settings = getSettings();
-      const isCustom = resolveCloudLLM(settings).active;
+      const cloudRes = resolveCloudLLM(settings);
+      const isCustom = cloudRes.active && !!cloudRes.config;
       const today = new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-      const systemMsg = `You are HomeBot, a desktop AI assistant. Today is ${today}. Execute the user's automation task. Be concise and well-formatted. Use markdown for the final response.`;
+      const systemMsg =
+        `You are HomeBot, a desktop AI assistant. Today is ${today}. Execute the user's automation task. ` +
+        `Use your tools (weather, web_search, get_news, files, system info, etc.) whenever live data or actions are needed — never invent live weather, surf, or news. ` +
+        `Be concise and well-formatted. Use markdown for the final response.`;
 
-      if (isCustom) {
-        // ── Cloud LLM path (Gemini, OpenAI, Anthropic, etc.) ──
+      if (isCustom && cloudRes.config) {
+        // ── Cloud LLM path (Gemini Ultra, OpenAI, Anthropic, etc.) with full tool execution ──
         try {
-          console.log('[Automation] Calling cloud LLM...');
-          const raw = await quizLLMGenerate(enrichedMessage, systemMsg);
-          resultText = raw || 'Automation completed but produced no output.';
+          console.log('[Automation] Calling cloud LLM with tools...');
+          const cats = detectToolCategories(enrichedMessage);
+          const autoTools = getFocusedToolDefinitions({
+            excludeDocumentTools: true,
+            categories: cats.length > 0 ? cats : ['web', 'utility', 'system'],
+          }).filter(t => t.name !== 'create_automation' && t.name !== 'run_automation' && t.name !== 'delete_automation');
+
+          const raw = await new Promise<string>((resolve, reject) => {
+            let buffer = '';
+            let settled = false;
+            const controller = new AbortController();
+            const timer = setTimeout(() => {
+              if (settled) return;
+              settled = true;
+              controller.abort();
+              reject(new Error('Automation cloud run timed out after 180s'));
+            }, 180_000);
+            const done = (fn: () => void) => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              fn();
+            };
+
+            const roundTrip = createCustomToolRoundTrip({
+              message: enrichedMessage,
+              history: [],
+              apiConfig: cloudRes.config!,
+              systemPrompt: systemMsg + '\n\nSummarize the tool results clearly for the user in clean markdown.',
+              context: { executionId: `automation-${auto.id}-${Date.now()}` } as ToolContext,
+              signal: controller.signal,
+              onChunk: (text) => { buffer += text; },
+              onToolCall: (name) => { console.log(`[Automation] Cloud tool call: ${name}`); },
+              onToolResult: () => {},
+              onEnd: () => done(() => resolve(buffer)),
+              onError: (err) => done(() => reject(err instanceof Error ? err : new Error(String(err)))),
+            });
+
+            void Promise.resolve(streamFromCustomLLM(
+              enrichedMessage,
+              [],
+              cloudRes.config!,
+              systemMsg,
+              roundTrip.onChunk,
+              roundTrip.onEnd,
+              roundTrip.onError,
+              controller.signal,
+              autoTools,
+              roundTrip.onToolCall,
+            )).catch(roundTrip.onError);
+          });
+          resultText = raw.trim() || 'Automation completed but produced no output.';
           console.log('[Automation] Cloud LLM succeeded, result length:', resultText.length);
         } catch (err: any) {
           const errDetail = err?.response?.data ? JSON.stringify(err.response.data).slice(0, 500) : err?.message;
@@ -2965,6 +3019,137 @@ EXAMPLE FORMAT:
       };
     } catch (err: any) {
       return { success: false, error: err?.message || 'Could not build the diff.' };
+    }
+  });
+
+  // ---- Native Google Drive Connector (OAuth2 PKCE, read-only) -----------
+  const gdriveAction = async (
+    action: (service: import('./integrations/gdrive-connection').GoogleDriveConnection) =>
+      Promise<import('../shared/gdrive-connection').GoogleDriveConnectionReply>
+      | import('../shared/gdrive-connection').GoogleDriveConnectionReply,
+  ): Promise<import('../shared/gdrive-connection').GoogleDriveConnectionReply> => {
+    try {
+      const { getGoogleDriveConnection } = await import('./integrations/gdrive-connection');
+      return await action(getGoogleDriveConnection());
+    } catch (error) {
+      const { GoogleDriveConnectionError } = await import('./integrations/gdrive-connection');
+      return {
+        ok: false,
+        error:
+          error instanceof GoogleDriveConnectionError
+            ? error.message
+            : 'HomeBot could not complete that Google Drive connection request.',
+      };
+    }
+  };
+
+  ipcMain.handle('homebot:gdrive:status', () =>
+    gdriveAction((service) => ({ ok: true, status: service.status() })),
+  );
+  ipcMain.handle('homebot:gdrive:connect', () =>
+    gdriveAction(async (service) => ({ ok: true, status: await service.connect() })),
+  );
+  ipcMain.handle('homebot:gdrive:refresh', () =>
+    gdriveAction(async (service) => ({ ok: true, status: await service.refresh() })),
+  );
+  ipcMain.handle('homebot:gdrive:cancel', () =>
+    gdriveAction((service) => ({ ok: true, status: service.cancel() })),
+  );
+  ipcMain.handle('homebot:gdrive:remove', () =>
+    gdriveAction((service) => ({ ok: true, status: service.remove() })),
+  );
+  ipcMain.handle('homebot:gdrive:reuse-youtube', () =>
+    gdriveAction((service) => ({ ok: true, status: service.reuseYouTubeClient() })),
+  );
+  ipcMain.handle('homebot:gdrive:import', () =>
+    gdriveAction(async (service) => {
+      const { dialog } = await import('electron');
+      const { isWithinHomeDir } = await import('./utils/home-boundary');
+      const { GoogleDriveConnectionError } = await import('./integrations/gdrive-connection');
+      const choice = await dialog.showOpenDialog({
+        title: 'Choose Google Desktop app credentials (JSON)',
+        properties: ['openFile'],
+        filters: [{ name: 'Google Desktop app JSON', extensions: ['json'] }],
+      });
+      if (choice.canceled || !choice.filePaths[0]) {
+        return { ok: true, cancelled: true, status: service.status() };
+      }
+      const resolved = fs.realpathSync(choice.filePaths[0]);
+      if (!isWithinHomeDir(resolved, fs.realpathSync(os.homedir()))) {
+        throw new GoogleDriveConnectionError(
+          'Choose a credentials file inside your user folder, such as Downloads.',
+        );
+      }
+      const fd = fs.openSync(resolved, 'r');
+      try {
+        const info = fs.fstatSync(fd);
+        if (!info.isFile() || info.size > 65_536) {
+          throw new GoogleDriveConnectionError(
+            'Choose the small Desktop app JSON file downloaded from Google Cloud.',
+          );
+        }
+        const buffer = Buffer.alloc(65_537);
+        const count = fs.readSync(fd, buffer, 0, buffer.length, 0);
+        return { ok: true, status: service.importClient(buffer.subarray(0, count).toString('utf8')) };
+      } finally {
+        fs.closeSync(fd);
+      }
+    }),
+  );
+  ipcMain.handle('homebot:gdrive:search', async (_e, query?: string, limit?: number) => {
+    try {
+      const { getGoogleDriveConnection } = await import('./integrations/gdrive-connection');
+      const files = await getGoogleDriveConnection().searchFiles(String(query || ''), {
+        limit: limit !== undefined ? Number(limit) : 10,
+      });
+      return { ok: true, files };
+    } catch (error) {
+      const { GoogleDriveConnectionError } = await import('./integrations/gdrive-connection');
+      return {
+        ok: false,
+        error:
+          error instanceof GoogleDriveConnectionError
+            ? error.message
+            : 'Google Drive search failed.',
+      };
+    }
+  });
+
+  // ---- Free Offline Music Studio (Built-in Composer + Optional MusicGen) -
+  ipcMain.handle('homebot:music:status', async (_e, folderOverride?: string) => {
+    try {
+      const { checkMusicEngineStatus } = await import('./music-engine');
+      return { ok: true, status: checkMusicEngineStatus(folderOverride) };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Could not load Music Studio status.' };
+    }
+  });
+
+  ipcMain.handle(
+    'homebot:music:generate',
+    async (_e, opts: import('../shared/music-studio').GenerateMusicOptions) => {
+      try {
+        const { generateMusicTrack } = await import('./music-engine');
+        const track = await generateMusicTrack(opts || { prompt: '' });
+        return { ok: true, track };
+      } catch (error: any) {
+        return { ok: false, error: error?.message || 'Could not generate music track.' };
+      }
+    },
+  );
+
+  ipcMain.handle('homebot:music:play', async (_e, trackPath: string) => {
+    try {
+      const { shell } = await import('electron');
+      const resolved = path.resolve(String(trackPath || ''));
+      if (!resolved || !fs.existsSync(resolved)) {
+        return { ok: false, error: 'Track file not found.' };
+      }
+      const err = await shell.openPath(resolved);
+      if (err) return { ok: false, error: err };
+      return { ok: true };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Could not play track.' };
     }
   });
 

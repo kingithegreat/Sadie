@@ -761,3 +761,76 @@ input, select, textarea { accent-color: var(--accent-primary); }
 @media (max-width: 720px) {
   [data-theme] .automation-beginner-steps { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Beginner-friendly Media Studio customizer (all lengths, all styles, Automation handoff) */
+[data-theme] .ms-beginner-customizer {
+  margin: 10px 0 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+[data-theme] .ms-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+[data-theme] .ms-customizer-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+[data-theme] .ms-preset-chip {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border-medium);
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background 140ms var(--ease-tactile), border-color 140ms var(--ease-tactile), transform 120ms var(--ease-tactile);
+}
+[data-theme] .ms-preset-chip:hover {
+  background: var(--accent-muted);
+  border-color: var(--accent-primary);
+  transform: translateY(-1px);
+}
+[data-theme] .ms-customizer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
+}
+[data-theme] .ms-customizer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+[data-theme] .ms-customizer-full {
+  width: 100%;
+}
+[data-theme] .ms-brief-input {
+  resize: vertical;
+  min-height: 54px;
+  font-family: inherit;
+}
+[data-theme] .ms-customizer-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-light);
+}
+[data-theme] .ms-customizer-hint {
+  font-size: 12px;
+  color: var(--text-secondary);
+}

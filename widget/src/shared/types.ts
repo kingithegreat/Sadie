@@ -630,6 +630,17 @@ export interface ElectronAPI {
   youtubeCancel?: () => Promise<import('./youtube-connection').YouTubeConnectionReply>;
   youtubeRemove?: () => Promise<import('./youtube-connection').YouTubeConnectionReply>;
   youtubeUpload?: (jobId: string, metadata: import('./youtube-connection').YouTubeVideoMetadata) => Promise<import('./youtube-connection').YouTubeUploadResult>;
+  gdriveConnectionStatus?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveImportCredentials?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveReuseYouTubeCredentials?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveConnect?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveRefresh?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveCancel?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveRemove?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveSearch?: (query?: string, limit?: number) => Promise<import('./gdrive-connection').GoogleDriveSearchReply>;
+  musicEngineStatus?: (folderOverride?: string) => Promise<{ ok: boolean; status?: import('./music-studio').MusicEngineStatus; error?: string }>;
+  musicGenerate?: (opts: import('./music-studio').GenerateMusicOptions) => Promise<{ ok: boolean; track?: import('./music-studio').GeneratedMusicTrack; error?: string }>;
+  musicPlayTrack?: (trackPath: string) => Promise<{ ok: boolean; error?: string }>;
   mediaParseFeed?: (url: string) => Promise<{
     ok: boolean;
     feed?: {
