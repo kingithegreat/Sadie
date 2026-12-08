@@ -172,6 +172,13 @@ body {
   position: relative;
 }
 
+/* Expanded (desktop) mode uses the native OS titlebar, so it has no custom
+   titlebar row: header / token bar / content. Four tracks for three in-flow
+   children left an empty trailing row and shifted the layout contract. */
+.app-container.expanded-mode {
+  grid-template-rows: auto auto 1fr;
+}
+
 /* Ensure content rows stack below the header so model dropdown is never clipped.
    Modals are excluded: this rule is (0,4,0) and beats their own (0,1,0)
    `position: fixed`, so they were being laid out as GRID ROWS of the app
@@ -533,10 +540,13 @@ body {
 }
 
 .backend-badge {
-  position: absolute;
-  bottom: -24px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* In flow, not absolute at bottom:-24px: .app-header is overflow:hidden, so a
+     badge hanging below it was clipped to a sliver. As a header row it is fully
+     readable; a second (Ollama) badge simply stacks on its own row. */
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  margin: 2px auto;
   z-index: 5;
   display: inline-flex;
   align-items: center;
@@ -554,7 +564,6 @@ body {
 
 /* Ollama offline badge â€” sits below the n8n badge so both can show at once. */
 .ollama-badge {
-  bottom: -48px;
   border-color: oklch(63% 0.2 25 / 0.25);
   background: var(--danger-muted, oklch(63% 0.2 25 / 0.12));
   color: var(--danger, oklch(63% 0.2 25));
@@ -3435,7 +3444,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 50;
+  /* Above .app-header (z-index 300): with the native titlebar the header is the
+     top row, and a z-index 50 backdrop left it exposed and clickable. */
+  z-index: 1000;
   /* The backdrop must intercept the whole window even on its first frame. */
   animation: fadeOverlay 0.2s ease-out both;
 }
@@ -3570,7 +3581,9 @@ body {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  z-index: 50;
+  /* Above .app-header (z-index 300): with the native titlebar the header is the
+     top row, and a z-index 50 backdrop left it exposed and clickable. */
+  z-index: 1000;
   padding: var(--spacing-lg);
   /* Animate the card's geometry, never the full-window click barrier. */
   animation: fadeOverlay 0.25s ease-out both;

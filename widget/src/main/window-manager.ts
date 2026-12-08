@@ -199,7 +199,12 @@ function keepWindowOnScreen(win: BrowserWindow): void {
       const visibleWidth = Math.min(b.x + b.width, area.x + area.width) - Math.max(b.x, area.x);
       const horizontallyLost = visibleWidth < 120;
 
-      if (!titlebarTooHigh && !titlebarTooLow && !horizontallyLost) return;
+      // A snapped window overhangs the work area by only its invisible DWM
+      // border (~7-14px). A window much larger than the work area is not
+      // snapped: its bottom edge (and e.g. the Settings Save bar) is off-screen.
+      const oversized = b.width > area.width + 2 * SNAP_MARGIN || b.height > area.height + 2 * SNAP_MARGIN;
+
+      if (!titlebarTooHigh && !titlebarTooLow && !horizontallyLost && !oversized) return;
 
       const width = Math.min(b.width, area.width);
       const height = Math.min(b.height, area.height);
@@ -213,11 +218,14 @@ function keepWindowOnScreen(win: BrowserWindow): void {
 
   const schedule = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(rescueIfLost, 400);
+    timer = setTimeout(rescueIfLost, 220);
   };
 
-  win.on('moved', schedule);
-  win.on('resized', schedule);
+  // 'resize'/'move' fire on every platform ('resized'/'moved' are macOS and
+  // Windows only, so Linux never rescued). Debounced, and rescueIfLost leaves
+  // normal and snapped bounds alone, so this cannot fight a drag or a snap.
+  win.on('resize', schedule);
+  win.on('move', schedule);
   win.on('closed', () => { if (timer) clearTimeout(timer); });
 }
 

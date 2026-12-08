@@ -2160,6 +2160,7 @@ const App: React.FC<AppProps> = ({ initialMessages }) => {
         connectionStatus={status} 
         onRefresh={async () => { try { const c = await window.electron.checkConnection?.(); if (c) { setStatus(c); if (c.n8n === 'online') setBackendDiagnostic(null); } } catch (e) { /* ignore */ } }} 
         onSettingsClick={() => setSettingsOpen(true)}
+        onCollapseToWidget={widgetMode ? undefined : handleToggleWidgetMode}
         onToolsClick={() => setToolsOpen(true)}
         onRagClick={() => setRagPanelOpen(true)}
         onTerminalClick={() => setTerminalOpen(true)}

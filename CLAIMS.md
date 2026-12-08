@@ -1,5 +1,15 @@
 # Work Claims
 
+## 2026-12-08 NZ — Commit Cat: fix CI on #512 (overlay backdrop e2e + build)
+
+Owner: Commit Cat. Branch: `claude/fix-512-overlay-ci`, cut from #512 head
+`beb81191` (`backup/msi-gemini-2026-12-04`), stacked as a draft PR on that branch.
+Scope: fix CI on #512 overlay backdrop e2e + build (widget/build unit failures,
+e2e shards, chat-native, first-user-native) and report the packaged NODE_ENV note.
+No push to the backup branch, no merge, no main changes, no paid API calls,
+no Ancient Pathways / MS-RIG-0 / Colab R1a edits. Merge waits on Anchor Hawk's
+audit and Aden's visual check.
+
 ## FINISH-PLAN-20261031 — approved private installer qualification
 
 Privacy correction, 3 November: repository visibility is PUBLIC. Initial installer

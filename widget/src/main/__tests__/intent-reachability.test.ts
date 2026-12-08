@@ -143,6 +143,12 @@ const CASES: Array<{ prompt: string; needsOneOf: string[] }> = [
   // Web.
   { prompt: 'search the web for the latest on the election',
     needsOneOf: ['web_search'] },
+
+  // Google Drive and Music Studio (added in #512).
+  { prompt: 'find my episode script in google drive',
+    needsOneOf: ['gdrive_search', 'gdrive_read_file'] },
+  { prompt: 'make a lofi background music track',
+    needsOneOf: ['music_generate'] },
 ];
 
 /**

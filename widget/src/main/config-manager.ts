@@ -450,6 +450,14 @@ export const DEFAULT_SETTINGS: Settings = {
     email_send: false,
     email_draft: false,
     email_list: true,
+    // Google Drive (read-only, the user's own connected account) and the free
+    // offline Music Studio: same footing as email_list / media_list_music.
+    gdrive_search: true,
+    gdrive_list_folder: true,
+    gdrive_read_file: true,
+    music_generate: true,
+    music_list_library: true,
+    music_play_preview: true,
     // API — network calls, dangerous
     api_request: false,
     // Video download: served via the ytdlp MCP server (see mcp-client.ts

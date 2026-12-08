@@ -212,6 +212,14 @@ export const KNOWN_PERMISSION_COPY: Record<string, PermissionCopy> = {
   email_send: { label: 'Send email', detail: 'Send an email from your connected email account.' },
   email_draft: { label: 'Draft email', detail: 'Create a draft in your connected email account. Nothing is sent.' },
   email_list: { label: 'Read your inbox', detail: 'Read message summaries from your connected email account.' },
+  // Google Drive — read-only, the account you connected
+  gdrive_search: { label: 'Search Google Drive', detail: 'Search file names and contents in your connected Google Drive.' },
+  gdrive_list_folder: { label: 'List Google Drive folders', detail: 'See the files inside a folder in your connected Google Drive.' },
+  gdrive_read_file: { label: 'Read Google Drive files', detail: 'Read the text of a Doc, Sheet or text file from your connected Google Drive.' },
+  // Music Studio — free, offline, on this computer
+  music_generate: { label: 'Make music', detail: 'Compose a music track on this computer and save it to your music folder.' },
+  music_list_library: { label: 'List your music library', detail: 'See the tracks saved in your music folder.' },
+  music_play_preview: { label: 'Play a music preview', detail: 'Open a track from your music folder in your audio player.' },
   // API
   api_request: { label: 'Call web APIs', detail: 'Send a network request to an internet service and read the response.' },
 };

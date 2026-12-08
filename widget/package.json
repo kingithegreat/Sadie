@@ -21,7 +21,7 @@
     "build": "electron-vite build",
     "build:release": "cross-env HOMEBOT_RELEASE_BUILD=1 NODE_ENV=production electron-vite build",
     "dev": "node scripts/electron-dev.js",
-    "predist": "powershell -NoProfile -ExecutionPolicy Bypass -File \"..\\scripts\\generate-icon.ps1\"",
+    "predist": "node scripts/build-icons.mjs",
     "dist": "npm run build:release && electron-builder",
     "postinstall": "electron-builder install-app-deps",
     "e2e:install": "playwright install --with-deps",
