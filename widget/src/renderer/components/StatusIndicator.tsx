@@ -24,6 +24,8 @@ interface StatusIndicatorProps {
   backendDiagnostic?: string | null;
   onCopyDiagnostic?: (text: string) => void;
   onDismissDiagnostic?: () => void;
+  /** Shown in desktop (expanded) mode only: switches back to the compact widget. */
+  onCollapseToWidget?: () => void;
   mode?: AppMode;
   onModeChange?: (mode: AppMode) => void;
   moduleModes?: ModuleNavigationItem[];
@@ -85,6 +87,7 @@ interface HeaderActionsProps {
   onSettingsClick: () => void;
   onToolsClick?: () => void;
   onExportChat?: () => void;
+  onCollapseToWidget?: () => void;
 }
 
 const UncensoredToggle: React.FC<UncensoredToggleProps> = ({ uncensoredMode, onToggle }) => (
@@ -389,6 +392,7 @@ const HeaderActions: React.FC<HeaderActionsProps> = ({
   onSettingsClick,
   onToolsClick,
   onExportChat,
+  onCollapseToWidget,
 }) => (
   <div className="header-actions">
     <button
@@ -419,6 +423,11 @@ const HeaderActions: React.FC<HeaderActionsProps> = ({
       </button>
     )}
     <button onClick={onSettingsClick} className="header-btn" title="Settings" aria-label="Settings"><Icon name="settings" /></button>
+    {/* The custom expanded titlebar (and its collapse button) went away with the
+        native OS frame; this is the one way back to compact widget mode. */}
+    {onCollapseToWidget && (
+      <button type="button" onClick={onCollapseToWidget} className="header-btn expand-btn" title="Collapse to widget" aria-label="Collapse to widget">&#x25A3;</button>
+    )}
   </div>
 );
 
@@ -438,6 +447,7 @@ const StatusIndicator: React.FC<StatusIndicatorProps> = ({
   backendDiagnostic,
   onCopyDiagnostic,
   onDismissDiagnostic,
+  onCollapseToWidget,
   mode = 'chat',
   onModeChange,
   moduleModes,
@@ -530,6 +540,7 @@ const StatusIndicator: React.FC<StatusIndicatorProps> = ({
         onSettingsClick={onSettingsClick}
         onToolsClick={onToolsClick}
         onExportChat={onExportChat}
+        onCollapseToWidget={onCollapseToWidget}
       />
 
       {/* Backend offline banner — shown below header inline */}

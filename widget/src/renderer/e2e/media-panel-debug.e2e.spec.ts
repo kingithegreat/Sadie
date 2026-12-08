@@ -267,7 +267,7 @@ test('the Studio panel does what its buttons say', async ({}, testInfo) => {
     evidence.preload = await page.evaluate(() => ['mediaList', 'mediaCreate', 'mediaAdvance', 'mediaRun', 'mediaApprove', 'mediaReject']
       .map(key => [key, typeof (window.electron as any)[key]]));
     expect(evidence.preload.every(([, type]: string[]) => type === 'function')).toBe(true);
-    await page.locator('.ms-input').fill(title);
+    await page.getByRole('textbox', { name: 'New video title' }).fill(title);
     await page.locator('.ms-btn--primary', { hasText: 'Add video' }).click();
     const row = page.locator('.ms-job').filter({ has: page.locator('.ms-job-title', { hasText: title }) });
     await expect(row).toHaveCount(1);
