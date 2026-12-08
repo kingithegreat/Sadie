@@ -540,10 +540,13 @@ body {
 }
 
 .backend-badge {
-  position: absolute;
-  bottom: -24px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* In flow, not absolute at bottom:-24px: .app-header is overflow:hidden, so a
+     badge hanging below it was clipped to a sliver. As a header row it is fully
+     readable; a second (Ollama) badge simply stacks on its own row. */
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  margin: 2px auto;
   z-index: 5;
   display: inline-flex;
   align-items: center;
@@ -561,7 +564,6 @@ body {
 
 /* Ollama offline badge â€” sits below the n8n badge so both can show at once. */
 .ollama-badge {
-  bottom: -48px;
   border-color: oklch(63% 0.2 25 / 0.25);
   background: var(--danger-muted, oklch(63% 0.2 25 / 0.12));
   color: var(--danger, oklch(63% 0.2 25));
