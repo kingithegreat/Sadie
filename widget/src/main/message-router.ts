@@ -1873,8 +1873,11 @@ export function detectToolCategories(message: string): string[] {
   // to say "schedule".
   if (/\b(automat(e|ion|ions|ed)|workflow|workflows|n8n|recurring|every (morning|day|hour|week)|daily|routine)\b/.test(m)
     || /automation\s*center/.test(m)) {
+    // Not 'system' as well: "create an automation that summarises my email
+    // every morning" already has filesystem + communication + utility, and a
+    // fourth category empties the list (cats.size > 3), offering no automation
+    // tool at all. streamFromLLM adds 'system' for multi-turn builders itself.
     cats.add('utility');
-    cats.add('system');
   }
   // Media Studio — the video pipeline. Kept as its own category rather than
   // folded into 'utility', which is already overloaded enough that 20+ tools

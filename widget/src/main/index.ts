@@ -205,7 +205,7 @@ app.whenReady().then(async () => {
   // it failed cannot be diagnosed from a user's machine.
   try {
     initLogging();
-    logStartup(`HomeBot ${app.getVersion()} starting — NODE_ENV=${process.env.NODE_ENV || 'development'}`);
+    logStartup(`HomeBot ${app.getVersion()} starting — NODE_ENV=${process.env.NODE_ENV || (app.isPackaged ? 'unset (packaged: production)' : 'development')}`);
   } catch (e) {
     safeCatch(e);
   }

@@ -26,6 +26,7 @@ import {
   type MusicStyleId,
 } from '../shared/music-studio';
 import { listMusicTracks } from './media-music';
+import { getSettings, saveSettings } from './config-manager';
 
 const SAMPLE_RATE = 44_100;
 
@@ -47,8 +48,6 @@ export function defaultMusicLibraryDir(): string {
 export function resolveMusicLibraryDir(overrideDir?: string): string {
   if (overrideDir && overrideDir.trim()) return overrideDir.trim();
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { getSettings } = require('./config-manager');
     const configured = String(getSettings()?.mediaMusicFolder || '').trim();
     if (configured) return configured;
   } catch {
@@ -60,8 +59,6 @@ export function resolveMusicLibraryDir(overrideDir?: string): string {
 export function ensureMusicFolderConfigured(folder: string): void {
   fs.mkdirSync(folder, { recursive: true });
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { getSettings, saveSettings } = require('./config-manager');
     const current = getSettings() || {};
     if (!current.mediaMusicFolder || !String(current.mediaMusicFolder).trim()) {
       saveSettings({

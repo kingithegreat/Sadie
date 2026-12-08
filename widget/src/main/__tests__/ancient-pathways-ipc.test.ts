@@ -236,7 +236,7 @@ describe('Character Anchor Workbench through the Studio gateway', () => {
   beforeEach(() => {
     fs.rmSync(fixture, { recursive: true, force: true });
     fs.mkdirSync(path.join(charDir, 'pose_a'), { recursive: true });
-    fs.copyFileSync(path.join(__dirname, '../../../resources/icon.png'), path.join(charDir, 'pose_a', 'idle.png'));
+    fs.copyFileSync(path.join(__dirname, 'fixtures/sprite-512.png'), path.join(charDir, 'pose_a', 'idle.png'));
     fs.writeFileSync(manifestPath, JSON.stringify({ pose_a: { idle: 'pose_a/idle.png' }, _mouth_anchors: { pose_a: { idle: [200, 300, 60, 40] } } }));
     fs.writeFileSync(path.join(fixture, 'run_pipeline.py'), '# fixture marker');
     process.env.ANCIENT_PATHWAYS_DIR = fixture;

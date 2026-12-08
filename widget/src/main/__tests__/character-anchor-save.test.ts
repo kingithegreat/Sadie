@@ -5,7 +5,7 @@ import { getCharacterAnchors, getCharacterPoseSprite, saveCharacterAnchor } from
 
 // Hand-placed `_mouth_anchors` / `_head_boxes` are Aden's work (AP CLAUDE.md:
 // never overwrite). These run against a disposable fixture checkout only.
-const sprite = fs.readFileSync(path.join(__dirname, '../../../resources/icon.png')); // 512×512 PNG
+const sprite = fs.readFileSync(path.join(__dirname, 'fixtures/sprite-512.png')); // 512×512 PNG (own fixture: the app icon is now 256×256)
 let apDir: string;
 let charDir: string;
 let manifestPath: string;
