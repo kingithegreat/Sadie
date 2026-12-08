@@ -586,7 +586,8 @@ input, select, textarea { accent-color: var(--accent-primary); }
   color: var(--text-primary);
   margin-bottom: 2px;
 }
-[data-theme] .welcome-guide-card span {
+/* :not() keeps this text rule (0,3,1) from outranking the number badge. */
+[data-theme] .welcome-guide-card span:not(.welcome-guide-step) {
   display: block;
   font-size: 12px;
   line-height: 1.45;
@@ -731,7 +732,7 @@ input, select, textarea { accent-color: var(--accent-primary); }
   color: var(--text-primary);
   margin-bottom: 2px;
 }
-[data-theme] .beginner-step-card span {
+[data-theme] .beginner-step-card span:not(.beginner-step-num) {
   display: block;
   font-size: 12px;
   line-height: 1.45;
