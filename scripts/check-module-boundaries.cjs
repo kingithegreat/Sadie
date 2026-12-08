@@ -32,20 +32,16 @@ const EXACT_EXCEPTIONS = new Map([
     'widget/src/main/tools/web.ts\0widget/src/main/movie/gemini-image-adapter.ts',
     'Existing generic image tool reuses the Gemini image implementation; migrate behind a Core provider contract.',
   ],
-  // Temporary (#512): Music Studio landed as Core tools/IPC but reuses the
-  // Studio track lister and ffmpeg finder. Migrate music into the bundled
-  // Production Studio module (studio.ts / studio-ipc.ts) to drop these.
+  // Temporary (#512/#513), tracked in https://github.com/kingithegreat/Sadie/issues/514
+  // Exit condition: music code moves into the bundled Studio module
+  // (pending Aden's design OK), then delete both entries below.
   [
     'widget/src/main/music-engine.ts\0widget/src/main/media-music.ts',
-    'Music Studio engine reuses the Studio music-track lister; migrate into the bundled Studio module.',
-  ],
-  [
-    'widget/src/main/music-engine.ts\0widget/src/main/media-render.ts',
-    'Music Studio engine reuses the Studio ffmpeg finder for MP3 mastering; migrate into the bundled Studio module.',
+    'Music Studio engine reuses the Studio music-track lister; remove per issue #514 (music moves into the bundled Studio module, pending Aden\'s design OK).',
   ],
   [
     'widget/src/main/tools/music.ts\0widget/src/main/media-music.ts',
-    'Music tools reuse the Studio music-track lister; migrate into the bundled Studio module.',
+    'Music tools reuse the Studio music-track lister; remove per issue #514 (music moves into the bundled Studio module, pending Aden\'s design OK).',
   ],
 ]);
 

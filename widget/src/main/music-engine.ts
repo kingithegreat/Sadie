@@ -720,7 +720,7 @@ export function synthesizeTrackWav(opts: {
 
 async function masterWavToMp3(wavPath: string, mp3Path: string): Promise<boolean> {
   try {
-    const { findFfmpeg } = await import('./media-render');
+    const { findFfmpeg } = await import('./ffmpeg-resolver');
     const { findManagedFfmpeg } = await import('./ffmpeg-setup');
     const ffmpeg = await findFfmpeg(findManagedFfmpeg());
     if (!ffmpeg) return false;
