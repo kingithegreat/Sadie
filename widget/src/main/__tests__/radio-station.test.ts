@@ -84,7 +84,7 @@ describe('Streetlight Radio Station integration', () => {
     expect(started.attachedExternal).toBe(false);
     expect(started.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
     expect(started.port).toBeGreaterThan(0);
-    expect(started.stationName).toBe('Streetlight Radio');
+    expect(started.stationName).toBe('Nuvu Radio');
     expect(started.channelCount).toBeGreaterThanOrEqual(4);
 
     // Querying status while running reports the live managed server

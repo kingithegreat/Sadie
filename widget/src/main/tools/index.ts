@@ -17,6 +17,10 @@ import {
   buildBatchSummary,
   buildBlockedSummary,
 } from '../../../../src/trust/batch';
+import {
+  isHighImpactToolName,
+  isUntrustedToolName,
+} from '../utils/untrusted-content';
 import { 
   ToolDefinition, 
   ToolResult, 
@@ -736,12 +740,20 @@ export async function executeToolBatch(
   const denied: string[] = [];
   const seen = new Set<string>();
   const overrides = new Set(options?.overrideAllowed || []);
+  // Turn-taint rule: if this batch reads untrusted external data (web, browser,
+  // news, RAG, external MCP), never allow a high-impact tool in the same batch
+  // to auto-execute via standing consent without an explicit per-batch override.
+  const batchHasUntrustedSource = calls.some((c) => isUntrustedToolName(c.name));
   for (const call of calls) {
     const name = call.name;
     if (seen.has(name)) continue;
     seen.add(name);
     try {
       if (overrides.has(name)) continue;
+      if (batchHasUntrustedSource && isHighImpactToolName(name)) {
+        denied.push(name);
+        continue;
+      }
       const precheckTool = getTool(name);
       const allowed = assertPermission(name, precheckTool ? !precheckTool.definition.requiresConfirmation : false);
       console.log(`[HomeBot Tools] Permission check for ${name}: allowed=${allowed}`);

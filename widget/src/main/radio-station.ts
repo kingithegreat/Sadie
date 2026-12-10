@@ -14,6 +14,7 @@
 
 import * as fs from 'fs';
 import * as http from 'http';
+import * as os from 'os';
 import * as path from 'path';
 import { createRequire } from 'module';
 import type { RadioNowPlaying, RadioStationStatus } from '../shared/types';
@@ -22,7 +23,22 @@ export type { RadioNowPlaying, RadioStationStatus };
 
 export const DEFAULT_RADIO_HOST = '127.0.0.1';
 export const DEFAULT_RADIO_PORT = 4320;
-export const DEFAULT_RADIO_DIR = 'C:/Users/adenk/.gemini/antigravity/scratch/streetlight-radio';
+
+function resolveDefaultRadioDir(): string {
+  const fromEnv = (process.env.HOMEBOT_RADIO_DIR || '').trim();
+  if (fromEnv) return fromEnv;
+  const candidates = [
+    path.join(os.homedir(), '.gemini', 'antigravity', 'scratch', 'streetlight-radio'),
+    path.join(os.homedir(), 'AppData', 'Roaming', 'HomeBot', 'radio'),
+    path.join(os.homedir(), '.config', 'HomeBot', 'radio'),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(path.join(candidate, 'server.js'))) return candidate;
+  }
+  return path.join(os.homedir(), 'AppData', 'Roaming', 'HomeBot', 'radio');
+}
+
+export const DEFAULT_RADIO_DIR = resolveDefaultRadioDir();
 
 export interface StartRadioStationOptions {
   host?: string;

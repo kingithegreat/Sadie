@@ -33,7 +33,9 @@ import {
   resetPermissions, 
   exportTelemetryConsent,
   settingsWithoutCredentials,
-  getDefaultSettings
+  getDefaultSettings,
+  redactSettingsForRenderer,
+  isMaskedSecret,
 } from './config-manager';
 import { fetchAvailableCustomModels, generateFromCustomLLM, resolveDeepseekModels, resolveGeminiModels, streamFromCustomLLM } from './custom-llm-client';
 import { createCustomToolRoundTrip } from './custom-tool-round-trip';
@@ -497,10 +499,10 @@ export function registerIpcHandlers(mainWindow?: BrowserWindow): void {
    */
   ipcMain.handle('homebot:get-settings', async () => {
     try {
-      return getSettings();
+      return redactSettingsForRenderer(getSettings());
     } catch (err: any) {
       console.error('Error loading settings:', err.message);
-      return getDefaultSettings();
+      return redactSettingsForRenderer(getDefaultSettings());
     }
   });
 
@@ -2668,7 +2670,10 @@ ${buildImproveUserPrompt(draft)}`,
   // user can verify a key before hitting Save.
   ipcMain.handle('homebot:n8n-test-connection', async (_event, data: { baseUrl?: string; apiKey?: string } | undefined) => {
     try {
-      return await verifyN8nConnection(data);
+      const hydrated = data && isMaskedSecret(data.apiKey)
+        ? { ...data, apiKey: getSettings().n8nApiKey }
+        : data;
+      return await verifyN8nConnection(hydrated);
     } catch (err: any) {
       return { reachable: false, authenticated: null, error: err?.message || 'Connection test failed' };
     }

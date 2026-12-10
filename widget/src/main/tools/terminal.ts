@@ -18,6 +18,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
 import { isWithinHomeDir } from '../utils/home-boundary';
+import { scrubChildProcessEnv } from '../utils/untrusted-content';
 import { ToolDefinition, ToolHandler, ToolResult } from './types';
 
 const execAsync = promisify(exec);
@@ -202,7 +203,7 @@ export const runTerminalCommandHandler: ToolHandler = async (args): Promise<Tool
       windowsHide: true,
       shell,
       maxBuffer: MAX_BUFFER,
-      env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' }  // suppress ANSI codes
+      env: { ...scrubChildProcessEnv(process.env), FORCE_COLOR: '0', NO_COLOR: '1' }  // scrub secrets & suppress ANSI codes
     });
 
     const stdoutTrimmed = stdout.length > MAX_OUTPUT

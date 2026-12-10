@@ -1,7 +1,8 @@
-import { BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, screen } from 'electron';
+import * as fs from 'fs';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { isDevelopment, isPackagedBuild } from './env';
+import { isDevelopment, isE2E, isPackagedBuild } from './env';
 import { getSettings } from './config-manager';
 
 /** Catch handler for fire-and-forget ops — logs instead of silently swallowing */
@@ -145,6 +146,43 @@ export function createMainWindow(): BrowserWindow {
   // Handle page load errors
   mainWindow.webContents.on('did-fail-load', (_event, errorCode, errorDescription) => {
     console.error('[WINDOW] Failed to load page:', errorCode, errorDescription);
+  });
+
+  // Crash & hang recovery: never leave the user stranded on a dead white/black screen
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    const msg = `[WINDOW] Renderer process gone: reason=${details.reason} exitCode=${details.exitCode}`;
+    console.error(msg);
+    try { (global as any).__HOMEBOT_MAIN_LOG_BUFFER?.push(`[MAIN] ${msg}`); } catch (e) { safeCatch(e); }
+    if (details.reason === 'clean-exit') return;
+    try {
+      const crashDir = path.join(app.getPath('userData'), 'logs', 'crashes');
+      fs.mkdirSync(crashDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(crashDir, `renderer-${Date.now()}.json`),
+        JSON.stringify({ timestamp: new Date().toISOString(), reason: details.reason, exitCode: details.exitCode }, null, 2),
+        'utf8',
+      );
+    } catch { /* best-effort crash telemetry */ }
+    if (mainWindow && !mainWindow.isDestroyed() && !isE2E) {
+      const { dialog } = require('electron');
+      dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: 'HomeBot Recovered From a Display Crash',
+        message: 'HomeBot had to restart its interface to protect your session.',
+        detail: `Reason: ${details.reason}. Your conversations and settings are safely saved.`,
+        buttons: ['Reload HomeBot', 'Close'],
+        defaultId: 0,
+      }).then((choice: { response: number }) => {
+        if (choice.response === 0 && mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.reload();
+        }
+      }).catch(() => {});
+    }
+  });
+
+  mainWindow.on('unresponsive', () => {
+    console.warn('[WINDOW] Renderer became unresponsive');
+    try { (global as any).__HOMEBOT_MAIN_LOG_BUFFER?.push('[MAIN] [WINDOW] Renderer became unresponsive'); } catch (e) { safeCatch(e); }
   });
 
 // Handle console messages from renderer

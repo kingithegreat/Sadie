@@ -16,6 +16,7 @@ import { proposeEdit, shouldReviewEdit } from '../workspace-proposals';
 import { homeDir } from '../user-paths';
 import { canonicalWorkspacePath, currentWorkspace, withinRoot, workspaceToolError } from '../workspace-context';
 import { checkedTrustedWorkspacePath } from '../workspace-trust';
+import { canonicalizeExistingAncestor, isSensitivePath } from '../utils/path-guard';
 
 import { ToolDefinition, ToolHandler, ToolResult } from './types';
 
@@ -116,6 +117,17 @@ export function validatePath(targetPath: string): { valid: boolean; resolved: st
   
   if (!isPathAllowed(resolved)) {
     return { valid: false, resolved, error: `Access denied: Path must be within your home directory (${HOME_DIR})` };
+  }
+
+  const canonical = canonicalizeExistingAncestor(resolved);
+  const realHome = canonicalizeExistingAncestor(path.resolve(HOME_DIR));
+  if (!isPathAllowed(canonical) && !isPathAllowed(path.resolve(HOME_DIR, path.relative(realHome, canonical)))) {
+    return { valid: false, resolved, error: 'Access denied: symlink or junction points outside your home directory' };
+  }
+
+  const sensitiveError = isSensitivePath(canonical, realHome) || isSensitivePath(resolved, HOME_DIR);
+  if (sensitiveError) {
+    return { valid: false, resolved, error: sensitiveError };
   }
   
   return { valid: true, resolved };
@@ -1107,7 +1119,7 @@ export const searchFilesHandler: ToolHandler = async (args, _context): Promise<T
     '.txt', '.md', '.json', '.csv', '.log', '.ts', '.tsx', '.js', '.jsx',
     '.html', '.htm', '.css', '.xml', '.yaml', '.yml', '.toml', '.ini',
     '.cfg', '.conf', '.sh', '.bat', '.ps1', '.py', '.rb', '.go', '.rs',
-    '.c', '.cpp', '.h', '.java', '.cs', '.sql', '.env', '.gitignore',
+    '.c', '.cpp', '.h', '.java', '.cs', '.sql', '.gitignore',
     '.editorconfig', '.prettierrc', '.eslintrc', '.rtf'
   ]);
 
@@ -1124,7 +1136,7 @@ export const searchFilesHandler: ToolHandler = async (args, _context): Promise<T
 
     for (const entry of entries) {
       if (results.length >= maxResults) return;
-      if (entry.name.startsWith('.') && entry.name !== '.env') continue;
+      if (entry.name.startsWith('.')) continue;
 
       const fullPath = path.join(dir, entry.name);
 

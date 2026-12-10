@@ -71,7 +71,7 @@ export async function generateText(
     return { text: text.trim(), via: resolved.config.model || resolved.config.provider || 'cloud' };
   }
 
-  const model = settings?.ollamaModel || process.env.OLLAMA_MODEL || 'qwen2.5:7b';
+  const model = settings?.chatModel || process.env.OLLAMA_MODEL || 'qwen2.5:7b';
   const res = await axios.post(
     `${ollamaBase()}/api/generate`,
     { model, system: systemPrompt, prompt: userPrompt, stream: false },
