@@ -1241,6 +1241,13 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
     return { calls: [{ name: 'show_notification', arguments: { title: 'HomeBot', body } }] };
   }
 
+  // Never hijack content-creation prompts ("make a short video about AI news",
+  // "write a YouTube script on today's headlines") into a raw get_news dump —
+  // those need the LLM + Media Studio tools so HomeBot can fetch news AND build the media.
+  const isMediaCreationRequest =
+    /\b(make|create|build|generate|produce|render|write|film|edit|turn)\b.{0,40}\b(vid(?:eo|ie|io)?s?|shorts?|clips?|reels?|youtube|episodes?|movies?|scripts?|songs?|tracks?|podcasts?|thumbnails?)\b/i.test(m) ||
+    /\b(vid(?:eo|ie|io)?s?|shorts?|reels?|youtube|episode|podcast)\b.{0,30}\b(about|on|for|covering)\b/i.test(m);
+
   // ── Topic-flavoured NEWS guard ──────────────────────────────────────────
   // Topic words ("latest in AI", "what's new in artificial intelligence")
   // route to get_news with a tech source (handled in the NEWS block below) —
@@ -1251,14 +1258,16 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
   // no tools — exactly the session that produced BBC headlines for an AI
   // question. This catches the topic-first phrasing and points it at the
   // same get_news call the NEWS block would have made.
-  if (/\b(ai|artificial\s+intelligence|machine\s+learning|llm|chatgpt|openai|anthropic|gemini|gpt|Muse)\b/i.test(m) &&
+  if (!isMediaCreationRequest &&
+      /\b(ai|artificial\s+intelligence|machine\s+learning|llm|chatgpt|openai|anthropic|gemini|gpt|Muse)\b/i.test(m) &&
       /\b(latest|new|update|updates|trending|developments|breakthrough)\b/i.test(m) &&
       !isConversational) {
     return { calls: [{ name: 'get_news', arguments: { source: 'techcrunch', limit: 15, topic_filter: 'AI', _originalQuery: userMessage } }] };
   }
 
   // NEWS intents
-  if (/\b(news|headlines|top\s*stories?|latest\s*news|what'?s\s+happening|what'?s\s+new)\b/i.test(m) &&
+  if (!isMediaCreationRequest &&
+      /\b(news|headlines|top\s*stories?|latest\s*news|what'?s\s+happening|what'?s\s+new)\b/i.test(m) &&
       !/\b(document|doc|file|pdf)\b/i.test(m)) {
     const sourceKeywords: [RegExp, string][] = [
       [/\btechcrunch\b/i, 'techcrunch'],
@@ -1884,7 +1893,7 @@ export function detectToolCategories(message: string): string[] {
   // every mention of social media. Naming the panel is the most direct way a
   // user can ask for it, and it routed to 'web' — on the word "research" —
   // which offered no media tool at all.
-  if (/\b(video|videos|movie|movies|youtube|shorts?|reels?|tiktok|script|scripts|channel|episode|thumbnail|narration|captions?|voice-?over|render|publish|upload|story-?boards?|animatics?|shots?|scenes?|framing|podcast)\b/.test(m)
+  if (/\b(vid(?:eo|ie|io)s?|movie|movies|youtube|shorts?|reels?|tiktok|script|scripts|channel|episode|thumbnail|narration|captions?|voice-?over|render|publish|upload|story-?boards?|animatics?|shots?|scenes?|framing|podcast)\b/.test(m)
     || /media\s*studio/.test(m)
     || /story\s*board/.test(m)) {
     cats.add('media');

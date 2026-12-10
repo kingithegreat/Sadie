@@ -2325,7 +2325,8 @@ export async function generateFromCustomLLM(
   userPrompt: string,
   opts?: { timeoutMs?: number; imageData?: Array<{ base64: string; mimeType?: string }> },
 ): Promise<string> {
-  const timeoutMs = opts?.timeoutMs ?? 120_000;
+  const isSubscriptionCli = apiConfig.provider === 'antigravity' || apiConfig.provider === 'claude-code' || apiConfig.provider === 'codex';
+  const timeoutMs = opts?.timeoutMs ?? (isSubscriptionCli ? 240_000 : 180_000);
 
   return new Promise<string>((resolve, reject) => {
     let buffer = '';
