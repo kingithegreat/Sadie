@@ -28,12 +28,14 @@ interface ChatInterfaceProps {
   onEdit?: (messageId: string, newContent: string) => void;
   /** Right-click a brainstormed idea → make it a Media Studio job. */
   onSendToMediaStudio?: (message: ChatMessage) => void;
+  /** Right-click a routine or plan → prefill it in Automation Center. */
+  onSendToAutomation?: (message: ChatMessage) => void;
   /** Optional per-conversation system prompt shown/edited in the chat header */
   systemPrompt?: string;
   onUpdateSystemPrompt?: (prompt: string) => void;
 }
 
-const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, onSendMessage, onUserCancel, onRetry, onOpenSettings, draft, onDraftChange, draftKey, draftGeneration, pendingAttachmentReads, onAttachmentsReady, onAttachmentReadStart, onAttachmentReadEnd, onAttachmentReadError, onBookmark, onReact, onEdit, onSendToMediaStudio, systemPrompt, onUpdateSystemPrompt }) => {
+const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, onSendMessage, onUserCancel, onRetry, onOpenSettings, draft, onDraftChange, draftKey, draftGeneration, pendingAttachmentReads, onAttachmentsReady, onAttachmentReadStart, onAttachmentReadEnd, onAttachmentReadError, onBookmark, onReact, onEdit, onSendToMediaStudio, onSendToAutomation, systemPrompt, onUpdateSystemPrompt }) => {
   const [guidelinesOpen, setGuidelinesOpen] = useState(false);
   const [suggestion, setSuggestion] = useState<{ id: number; text: string } | null>(null);
   const composerRef = useRef<HTMLDivElement>(null);
@@ -83,7 +85,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({ messages, onSendMessage, 
     <div className="chat-interface">
       {/* Scrollable message list */}
       <div className="messages-container">
-        <MessageList messages={messages} onCancel={onUserCancel ?? (() => {})} onRetry={onRetry ?? (() => {})} onOpenSettings={onOpenSettings} onReattach={handleReattach} onBookmark={onBookmark} onReact={onReact} onEdit={onEdit} onSendToMediaStudio={onSendToMediaStudio} />
+        <MessageList messages={messages} onCancel={onUserCancel ?? (() => {})} onRetry={onRetry ?? (() => {})} onOpenSettings={onOpenSettings} onReattach={handleReattach} onBookmark={onBookmark} onReact={onReact} onEdit={onEdit} onSendToMediaStudio={onSendToMediaStudio} onSendToAutomation={onSendToAutomation} />
       </div>
 
       {/* Suggested prompts when chat is empty */}

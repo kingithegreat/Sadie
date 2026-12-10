@@ -76,6 +76,12 @@ export interface MediaJob {
   state: MediaJobState;
   /** Free-text topic or brief the idea started from. */
   brief?: string;
+  /** Optional exact target runtime in seconds (supports any length: 15s, 30s, 60s, 3m, 5m, 10m, 15m, custom). */
+  targetDurationSeconds?: number;
+  /** Optional visual art-direction preset id (e.g. 'cinematic', 'anime', 'documentary') or custom style prompt. */
+  visualStyle?: string;
+  /** Optional narrative tone preset id or custom voice/pacing direction. */
+  tone?: string;
   script?: string;
   /** Sources gathered by the research stage — kept for attribution. */
   sources?: string[];
@@ -339,6 +345,9 @@ export interface NewJobInput {
   outputSpec?: unknown;
   format?: MediaFormat;
   brief?: string;
+  targetDurationSeconds?: number;
+  visualStyle?: string;
+  tone?: string;
   id?: string;
   now?: () => Date;
 }
@@ -347,7 +356,11 @@ export function createJob(input: NewJobInput): MediaJob {
   const title = (input.title || '').trim();
   if (!title) throw new Error('A media job needs a title.');
 
-  const outputSpec = resolveStudioOutputSpec(input.outputSpec, input.format ?? 'short');
+  const targetSec = typeof input.targetDurationSeconds === 'number' && Number.isFinite(input.targetDurationSeconds) && input.targetDurationSeconds >= 10
+    ? Math.round(Math.min(3600, Math.max(10, input.targetDurationSeconds)))
+    : undefined;
+  const inferredFormat: MediaFormat = input.format ?? (targetSec && targetSec > 90 ? 'long' : 'short');
+  const outputSpec = resolveStudioOutputSpec(input.outputSpec, inferredFormat);
   if (input.format && input.format !== outputSpec.durationIntent) throw new Error('The content length and output settings disagree.');
 
   const at = (input.now?.() ?? new Date()).toISOString();
@@ -359,6 +372,9 @@ export function createJob(input: NewJobInput): MediaJob {
     outputSpec,
     state: 'idea',
     brief: input.brief?.trim() || undefined,
+    ...(targetSec ? { targetDurationSeconds: targetSec } : {}),
+    ...(input.visualStyle?.trim() ? { visualStyle: input.visualStyle.trim() } : {}),
+    ...(input.tone?.trim() ? { tone: input.tone.trim() } : {}),
     createdAt: at,
     updatedAt: at,
     history: [],

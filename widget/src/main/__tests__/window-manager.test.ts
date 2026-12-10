@@ -21,6 +21,7 @@ function makeMockWindowInstance() {
     once: jest.fn(),
     on: jest.fn(),
     show: jest.fn(),
+    center: jest.fn(),
     webContents: {
       session: {
         setPermissionRequestHandler: jest.fn(),
@@ -132,12 +133,16 @@ describe('createMainWindow — window creation', () => {
     expect(options.alwaysOnTop).toBe(true);
   });
 
-  test('widget mode always floats regardless of the setting', () => {
-    delete process.env.HOMEBOT_E2E; // widget mode
+  test('uses a native OS frame and opens as a normal non-floating desktop window by default', () => {
+    delete process.env.HOMEBOT_E2E;
     loadModule({ configAlwaysOnTop: false });
     createMainWindow();
     const options = MockBrowserWindow.mock.calls[0][0];
-    expect(options.alwaysOnTop).toBe(true);
+    expect(options.frame).toBe(true);
+    expect(options.autoHideMenuBar).toBe(true);
+    expect(options.alwaysOnTop).toBe(false);
+    expect(options.resizable).toBe(true);
+    expect(options.maximizable).toBe(true);
   });
 
   test('focuses existing window on second call', () => {

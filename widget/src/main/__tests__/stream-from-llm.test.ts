@@ -386,6 +386,77 @@ describe('streamFromLLM', () => {
       expect(cbs.onError.mock.calls[0][0].message).toContain('Cloud API error (OPENAI gpt-4o): Request failed with status code 429');
       expect(cbs.onChunk).not.toHaveBeenCalledWith(expect.stringContaining('Falling back to local model'));
     });
+
+    test('429 from primary cloud hops to configured secondary cloud backup before failing', async () => {
+      mockSettings.providerApiKeys = { openrouter: 'sk-or-backup-test' };
+      mockStreamFromCustomLLM
+        .mockImplementationOnce((
+          _message: string,
+          _history: any,
+          _config: any,
+          _systemPrompt: string,
+          _onChunk: (text: string) => void,
+          _onEnd: () => void,
+          onError: (err: any) => void,
+        ) => {
+          onError(new Error('Request failed with status code 429'));
+          return Promise.resolve({ cancel: jest.fn() });
+        })
+        .mockImplementationOnce((
+          _message: string,
+          _history: any,
+          config: any,
+          _systemPrompt: string,
+          onChunk: (text: string) => void,
+          onEnd: () => void,
+        ) => {
+          onChunk(`Backup answered via ${config.provider}`);
+          onEnd();
+          return Promise.resolve({ cancel: jest.fn() });
+        });
+
+      const cbs = callbacks();
+      const onMeta = jest.fn();
+      await streamFromLLM(
+        'explain closures', undefined, 'conv-429-failover',
+        cbs.onChunk, cbs.onToolCall, cbs.onToolResult, cbs.onEnd, cbs.onError,
+        undefined, undefined, undefined, onMeta,
+      );
+
+      expect(mockStreamFromCustomLLM).toHaveBeenCalledTimes(2);
+      expect(mockStreamFromCustomLLM.mock.calls[1][2].provider).toBe('openrouter');
+      expect(mockStreamFromCustomLLM.mock.calls[1][2].apiKey).toBe('sk-or-backup-test');
+      expect(cbs.onError).not.toHaveBeenCalled();
+      expect(cbs.onEnd).toHaveBeenCalledTimes(1);
+      expect(cbs.onChunk.mock.calls.flat().join('')).toContain('Backup answered via openrouter');
+      expect(onMeta.mock.calls.length).toBeGreaterThanOrEqual(2);
+    });
+
+    test('401 Unauthorized from primary cloud surfaces immediately even when a backup key exists', async () => {
+      mockSettings.providerApiKeys = { openrouter: 'sk-or-backup-test' };
+      mockStreamFromCustomLLM.mockImplementationOnce((
+        _message: string,
+        _history: any,
+        _config: any,
+        _systemPrompt: string,
+        _onChunk: (text: string) => void,
+        _onEnd: () => void,
+        onError: (err: any) => void,
+      ) => {
+        onError(new Error('Request failed with status code 401 Unauthorized'));
+        return Promise.resolve({ cancel: jest.fn() });
+      });
+
+      const cbs = callbacks();
+      await streamFromLLM(
+        'explain closures', undefined, 'conv-401-no-hop',
+        cbs.onChunk, cbs.onToolCall, cbs.onToolResult, cbs.onEnd, cbs.onError,
+      );
+
+      expect(mockStreamFromCustomLLM).toHaveBeenCalledTimes(1);
+      expect(cbs.onError).toHaveBeenCalledTimes(1);
+      expect(cbs.onError.mock.calls[0][0].message).toContain('401 Unauthorized');
+    });
   });
 
   // ── Code API path ────────────────────────────────────────────────────────

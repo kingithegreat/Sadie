@@ -634,6 +634,22 @@ app.whenReady().then(async () => {
     } else {
       console.warn(`[MAIN] Failed to register global hotkey: ${hotkey}`);
     }
+
+    // Register hands-free global voice wake hotkey (default Ctrl+Shift+V)
+    const voiceHotkey = (settings as any).voiceHotkey || 'Ctrl+Shift+V';
+    if (voiceHotkey && voiceHotkey !== hotkey) {
+      const voiceReg = globalShortcut.register(voiceHotkey, () => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        mainWindow.show();
+        mainWindow.focus();
+        mainWindow.webContents.send('homebot:voice-wake');
+      });
+      if (voiceReg) {
+        console.log(`[MAIN] Hands-free voice hotkey registered: ${voiceHotkey}`);
+      } else {
+        console.warn(`[MAIN] Failed to register voice hotkey: ${voiceHotkey}`);
+      }
+    }
   } catch (e) {
     console.error('[MAIN] Global hotkey registration error:', e);
   }

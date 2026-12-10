@@ -265,7 +265,7 @@ export interface CustomLLMConfig {
   name: string;
   apiUrl: string;
   apiKey?: string;
-  provider: 'openai' | 'anthropic' | 'claude-code' | 'codex' | 'moonshot' | 'openrouter' | 'tokenrouter' | 'groq' | 'deepseek' | 'google-ai-studio' | 'google-gemini' | 'huggingface' | 'cerebras' | 'sambanova' | 'together' | 'custom';
+  provider: 'openai' | 'anthropic' | 'claude-code' | 'codex' | 'antigravity' | 'moonshot' | 'openrouter' | 'tokenrouter' | 'groq' | 'deepseek' | 'google-ai-studio' | 'google-gemini' | 'huggingface' | 'cerebras' | 'sambanova' | 'together' | 'custom';
   model?: string;
   enabled: boolean;
   metadata?: ModelMetadata;
@@ -293,6 +293,7 @@ export interface Settings {
   voiceMicDeviceId?: string;
   widgetHotkey: string;
   globalHotkey?: string;
+  voiceHotkey?: string;
   theme?: 'light' | 'dark' | 'system';
   uncensoredMode?: boolean;
   modelRoutingMode?: 'off' | 'prompt' | 'auto';
@@ -324,6 +325,8 @@ export interface Settings {
    * One track is chosen per video, seeded by the job id so a re-render reuses it.
    */
   mediaMusicFolder?: string;
+  /** Optional custom directory containing the local Streetlight Radio server.js. */
+  radioStationDir?: string;
   /**
    * Cloud chat temperature override (0–2). Unset = provider default.
    * Mirrors the main-process Settings key.
@@ -479,6 +482,32 @@ export interface ColabQueueMutationArgs {
   expectedAttempts?: number;
 }
 
+export interface RadioNowPlaying {
+  id?: string;
+  title: string;
+  artist: string;
+  channelId?: string;
+  genre?: string;
+  durationSec?: number;
+  offsetSec?: number;
+}
+
+export interface RadioStationStatus {
+  running: boolean;
+  managed: boolean;
+  attachedExternal: boolean;
+  url: string | null;
+  port: number | null;
+  stationName: string;
+  trackCount: number;
+  channelCount: number;
+  listenerCount: number;
+  nowPlaying: RadioNowPlaying | null;
+  radioDir: string;
+  available: boolean;
+  error?: string;
+}
+
 export interface SubscriptionCliStatus {
   status: 'ready' | 'missing' | 'signed-out' | 'api-key' | 'unknown';
 }
@@ -630,6 +659,61 @@ export interface ElectronAPI {
   youtubeCancel?: () => Promise<import('./youtube-connection').YouTubeConnectionReply>;
   youtubeRemove?: () => Promise<import('./youtube-connection').YouTubeConnectionReply>;
   youtubeUpload?: (jobId: string, metadata: import('./youtube-connection').YouTubeVideoMetadata) => Promise<import('./youtube-connection').YouTubeUploadResult>;
+  gdriveConnectionStatus?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveImportCredentials?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveReuseYouTubeCredentials?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveConnect?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveRefresh?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveCancel?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveRemove?: () => Promise<import('./gdrive-connection').GoogleDriveConnectionReply>;
+  gdriveSearch?: (query?: string, limit?: number) => Promise<import('./gdrive-connection').GoogleDriveSearchReply>;
+  musicEngineStatus?: (folderOverride?: string) => Promise<{ ok: boolean; status?: import('./music-studio').MusicEngineStatus; error?: string }>;
+  musicGenerate?: (opts: import('./music-studio').GenerateMusicOptions) => Promise<{ ok: boolean; track?: import('./music-studio').GeneratedMusicTrack; error?: string }>;
+  musicPlayTrack?: (trackPath: string) => Promise<{ ok: boolean; error?: string }>;
+  radioStationStatus?: () => Promise<{ ok: boolean; status?: RadioStationStatus; error?: string }>;
+  radioStationStart?: () => Promise<{ ok: boolean; status?: RadioStationStatus; error?: string }>;
+  radioStationStop?: () => Promise<{ ok: boolean; status?: RadioStationStatus; error?: string }>;
+  radioStationOpen?: () => Promise<{ ok: boolean; url?: string; status?: RadioStationStatus; error?: string }>;
+  hardwareProfile?: () => Promise<{
+    ok: boolean;
+    snapshot?: import('./hardware-profile').HardwareSnapshot;
+    recommendations?: import('./hardware-profile').HardwareRecommendations;
+    error?: string;
+  }>;
+  hardwareApplyPreset?: () => Promise<{
+    ok: boolean;
+    applied?: boolean;
+    patch?: Record<string, unknown>;
+    recommendations?: import('./hardware-profile').HardwareRecommendations;
+    error?: string;
+  }>;
+  clipStudioStatus?: () => Promise<{ ok: boolean; status?: import('./clip-studio').ClipStudioStatus; error?: string }>;
+  clipStudioDetectHighlights?: (args: {
+    sourcePath: string;
+    targetClipSec?: number;
+    maxClips?: number;
+  }) => Promise<{ ok: boolean; highlights?: import('./clip-studio').ClipHighlight[]; error?: string }>;
+  clipStudioFetchSource?: (url: string) => Promise<{ ok: boolean; sourcePath?: string; title?: string; error?: string }>;
+  clipStudioRender?: (
+    opts: import('./clip-studio').ClipRenderOptions,
+  ) => Promise<{ ok: boolean; clip?: import('./clip-studio').ClipExportRecord; error?: string }>;
+  clipStudioListExports?: () => Promise<{ ok: boolean; clips?: import('./clip-studio').ClipExportRecord[]; error?: string }>;
+  clipStudioInstallYtDlp?: () => Promise<{ ok: boolean; path?: string; version?: string; error?: string }>;
+  clipStudioRenderBatch?: (
+    opts: import('./clip-studio').BatchClipRenderOptions,
+  ) => Promise<{ ok: boolean; result?: import('./clip-studio').BatchClipRenderResult; clips?: import('./clip-studio').ClipExportRecord[]; failedCount?: number; errors?: string[]; error?: string }>;
+  failoverStatus?: () => Promise<{
+    ok: boolean;
+    chain?: import('./llm-failover').FailoverTarget[];
+    ollamaReachable?: boolean;
+    ollamaModels?: string[];
+    healthyCount?: number;
+    error?: string;
+  }>;
+  packagingGenerate?: (
+    input: import('./youtube-packaging').YouTubePackageInput,
+  ) => Promise<{ ok: boolean; result?: import('./youtube-packaging').YouTubePackageResult; error?: string }>;
+  pickVideoFile?: () => Promise<{ ok: boolean; cancelled?: boolean; filePath?: string; error?: string }>;
   mediaParseFeed?: (url: string) => Promise<{
     ok: boolean;
     feed?: {
@@ -987,7 +1071,7 @@ export interface ElectronAPI {
   invoke?: (channel: string, ...args: any[]) => Promise<any>;
 
   listCustomLLMModels?: (config: { apiUrl: string; apiKey?: string; provider?: CustomLLMConfig['provider'] }) => Promise<{ success: boolean; models?: CustomModelInfo[]; error?: string }>;
-  checkSubscriptionCli?: (provider: 'codex' | 'claude-code') => Promise<SubscriptionCliStatus>;
+  checkSubscriptionCli?: (provider: 'codex' | 'claude-code' | 'antigravity') => Promise<SubscriptionCliStatus>;
   listMediaCapabilities?: (options?: { refresh?: boolean }) => Promise<{ success: boolean; registry?: MediaCapabilityRegistry; error?: string }>;
 
   // Image generation helper
@@ -1012,6 +1096,7 @@ export interface ElectronAPI {
   exportChat?: (markdown: string, format?: 'markdown' | 'docx' | 'pdf') => Promise<{ success: boolean; path?: string; error?: string }>;
   listTools?: () => Promise<{ success: boolean; tools?: { name: string; description: string; category: string }[]; error?: string }>;
   onReminderFired?: (cb: (data: { message: string; label: string }) => void) => () => void;
+  onVoiceWake?: (cb: () => void) => () => void;
   onHardwareProfileApplied?: (cb: (data: { profile: string; vramGB: number; gpuName: string | null }) => void) => () => void;
   onConfigRecovered?: (cb: (data: { reason: string; backupPath: string | null; timestamp: string }) => void) => () => void;
   onProactiveBriefing?: (cb: (data: { content: string }) => void) => () => void;

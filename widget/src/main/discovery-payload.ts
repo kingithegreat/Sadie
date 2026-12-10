@@ -29,7 +29,7 @@ export function resolveDiscoveryPayload(
   settings: CloudLLMSettingsSlice | null | undefined,
 ): ResolvedDiscoveryPayload {
   const provider = payload?.provider || '';
-  const isCliProvider = provider === 'claude-code' || provider === 'codex';
+  const isCliProvider = provider === 'claude-code' || provider === 'codex' || provider === 'antigravity';
   const canonicalUrl = provider in PROVIDER_API_URLS ? PROVIDER_API_URLS[provider] : '';
 
   let apiUrl = payload?.apiUrl || '';

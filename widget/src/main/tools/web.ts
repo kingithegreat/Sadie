@@ -1525,15 +1525,36 @@ function httpPost(urlStr: string, payload: string, extraHeaders: Record<string, 
   });
 }
 
+// Anonymous Stable Horde key ('0000000000') rate-limits concurrent jobs;
+// serialize anonymous requests so parallel scene batches never trigger HTTP 429.
+let _anonymousHordeChain: Promise<void> = Promise.resolve();
+
+function withAnonymousHordeSlot<T>(isAnonymous: boolean, fn: () => Promise<T>): Promise<T> {
+  if (!isAnonymous) return fn();
+  const prev = _anonymousHordeChain;
+  let release!: () => void;
+  _anonymousHordeChain = new Promise<void>(r => { release = r; });
+  return prev.then(fn).finally(() => release());
+}
+
 // ── Backend 0b: Stable Horde (free community-powered distributed inference) ──
 async function tryStableHorde(prompt: string, width: number, height: number): Promise<string | null> {
+  assertProviderOnlineAccess('Stable Horde');
+  const apiKey = (_stableHordeApiKey && _stableHordeApiKey.trim()) ? _stableHordeApiKey.trim() : '0000000000';
+  const isAnonymous = apiKey === '0000000000';
+  return withAnonymousHordeSlot(isAnonymous, async () => {
   try {
     assertProviderOnlineAccess('Stable Horde');
-    // Stable Horde requires dimensions to be multiples of 64
-    const w = Math.round(Math.min(width, 1024) / 64) * 64 || 512;
-    const h = Math.round(Math.min(height, 1024) / 64) * 64 || 512;
 
-    const apiKey = (_stableHordeApiKey && _stableHordeApiKey.trim()) ? _stableHordeApiKey.trim() : '0000000000';
+    // Stable Horde requires dimensions to be multiples of 64.
+    // Anonymous key '0000000000' is hard-capped at 512px per side (larger requests
+    // fail immediately with HTTP 403 KudosUpfront). Preserve aspect ratio within maxDim.
+    const maxDim = isAnonymous ? 512 : 1024;
+    const rawW = Math.max(64, Number(width) || 512);
+    const rawH = Math.max(64, Number(height) || 512);
+    const scale = Math.min(1, maxDim / Math.max(rawW, rawH));
+    const w = Math.max(256, Math.min(maxDim, Math.round((rawW * scale) / 64) * 64 || 512));
+    const h = Math.max(256, Math.min(maxDim, Math.round((rawH * scale) / 64) * 64 || 512));
 
     const body = JSON.stringify({
       prompt,
@@ -1543,7 +1564,6 @@ async function tryStableHorde(prompt: string, width: number, height: number): Pr
       r2: false,
       shared: false,
       slow_workers: true,
-      models: ['stable_diffusion']
     });
 
     const submitRes = await httpPost(
@@ -1561,7 +1581,7 @@ async function tryStableHorde(prompt: string, width: number, height: number): Pr
       assertProviderOnlineAccess('Stable Horde');
       const req = https.get(
         `https://stablehorde.net${path}`,
-        { headers: { apikey: apiKey }, timeout: 10000 } as any,
+        { headers: { apikey: apiKey, 'Client-Agent': 'HomeBot:1.0:local' }, timeout: 10000 } as any,
         (res: any) => {
           const chunks: Buffer[] = [];
           res.on('data', (c: Buffer) => chunks.push(c));
@@ -1572,10 +1592,10 @@ async function tryStableHorde(prompt: string, width: number, height: number): Pr
       req.on('timeout', () => { req.destroy(); reject(new Error('horde GET timeout')); });
     });
 
-    // Poll for completion — max 120 seconds, check every 6 s
+    // Poll for completion — max 120 seconds, check every 3 s
     const started = Date.now();
     while (Date.now() - started < 120000) {
-      await new Promise(r => setTimeout(r, 6000));
+      await new Promise(r => setTimeout(r, 3000));
       const check = await hordeGet(`/api/v2/generate/check/${jobId}`).catch(err => {
         if (err?.code === 'ONLINE_ACCESS_DISABLED') throw err;
         return null;
@@ -1595,6 +1615,7 @@ async function tryStableHorde(prompt: string, width: number, height: number): Pr
     if (err?.code === 'ONLINE_ACCESS_DISABLED') throw err;
     return null;
   }
+  });
 }
 
 // ── Backend 1: AUTOMATIC1111 / stable-diffusion-webui ────────────────────────

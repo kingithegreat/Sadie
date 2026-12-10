@@ -413,7 +413,7 @@ export type VideoEncoderPreference = 'auto' | 'nvenc' | 'cpu';
 
 export interface ResolvedVideoEncoder {
   encoder: 'h264_nvenc' | 'libx264';
-  preset: 'p4' | 'veryfast';
+  preset: 'p4' | 'fast' | 'veryfast';
   fellBack: boolean;
   warning?: string;
 }
@@ -448,10 +448,10 @@ export async function resolveVideoEncoder(
   ffmpeg: string,
   requested: VideoEncoderPreference = 'auto',
 ): Promise<ResolvedVideoEncoder> {
-  if (requested === 'cpu') return { encoder: 'libx264', preset: 'veryfast', fellBack: false };
+  if (requested === 'cpu') return { encoder: 'libx264', preset: 'fast', fellBack: false };
   if (await probeNvencSupport(ffmpeg)) return { encoder: 'h264_nvenc', preset: 'p4', fellBack: false };
   return {
-    encoder: 'libx264', preset: 'veryfast', fellBack: true,
+    encoder: 'libx264', preset: 'fast', fellBack: true,
     warning: 'NVENC was unavailable, so this export used the CPU encoder instead.',
   };
 }
@@ -561,10 +561,10 @@ export function buildRenderArgs(opts: {
       args.push('-af', buildLoudnormFilter(opts.loudnormStats, opts.targetI, opts.targetTp, opts.targetLra));
     }
   }
-  const videoEncoder = opts.videoEncoder ?? { encoder: 'libx264', preset: 'veryfast', fellBack: false };
+  const videoEncoder = opts.videoEncoder ?? { encoder: 'libx264', preset: 'fast', fellBack: false };
   args.push('-c:v', videoEncoder.encoder, '-preset', videoEncoder.preset);
   if (videoEncoder.encoder === 'h264_nvenc') args.push('-cq', '23');
-  else args.push('-crf', '23');
+  else args.push('-crf', '19');
   // Forced at the encoder, not just in the filter chain. A JPEG input is
   // full-range, so the encoder picked yuvj420p — the deprecated variant that
   // renders washed out on some players — even with format=yuv420p filtered.
@@ -580,7 +580,7 @@ export function buildRenderArgs(opts: {
   if (videoEncoder.encoder === 'libx264') {
     args.push('-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off');
   }
-  args.push('-c:a', 'aac', '-b:a', '128k');
+  args.push('-c:a', 'aac', '-b:a', '192k');
   // The image input loops forever; the audio decides when the video ends.
   args.push('-shortest', '-movflags', '+faststart');
   args.push(...boundedOutputDuration(variant, opts.durationSeconds));
@@ -675,10 +675,10 @@ export function buildTimelineRenderArgs(opts: {
       args.push('-af', buildLoudnormFilter(opts.loudnormStats, opts.targetI, opts.targetTp, opts.targetLra));
     }
   }
-  const videoEncoder = opts.videoEncoder ?? { encoder: 'libx264', preset: 'veryfast', fellBack: false };
+  const videoEncoder = opts.videoEncoder ?? { encoder: 'libx264', preset: 'fast', fellBack: false };
   args.push('-c:v', videoEncoder.encoder, '-preset', videoEncoder.preset);
   if (videoEncoder.encoder === 'h264_nvenc') args.push('-cq', '23');
-  else args.push('-crf', '23');
+  else args.push('-crf', '19');
   // See buildRenderArgs: generated scenes arrive as JPEG/PNG and the encoder
   // otherwise settles on full-range yuvj420p.
   // Pin BT.709 color space and limited range for universal player compatibility.
@@ -692,7 +692,7 @@ export function buildTimelineRenderArgs(opts: {
   if (videoEncoder.encoder === 'libx264') {
     args.push('-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off');
   }
-  args.push('-c:a', 'aac', '-b:a', '128k');
+  args.push('-c:a', 'aac', '-b:a', '192k');
   args.push('-shortest', '-movflags', '+faststart');
   args.push(...boundedOutputDuration(variant, opts.durationSeconds));
   args.push(opts.outputPath);
