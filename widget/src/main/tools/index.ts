@@ -58,6 +58,7 @@ import { automationToolDefs, automationToolHandlers } from './automation';
 import { skillToolDefs, skillToolHandlers } from './skills';
 import { crmToolDefs, crmToolHandlers } from './crm';
 import { browserControlToolDefs, browserControlToolHandlers } from './browser-control';
+import { projectBrainToolDefs, projectBrainToolHandlers } from './projects';
 import { initializeBundledModules } from '../modules/bundled';
 import { initializeMcpServers, seedMcpDefaults, discoverExternalMcpServers } from '../mcp-client';
 import { logTelemetryEvent } from '../utils/logger';
@@ -1099,6 +1100,12 @@ export function initializeTools(force = false): void {
   // Register CRM tools (companies, contacts, deals, activities, tasks, brief)
   for (const def of crmToolDefs) {
     const handler = crmToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register Project Brain tools (multi-project control, workflows, Nuvu Radio, automation presets)
+  for (const def of projectBrainToolDefs) {
+    const handler = projectBrainToolHandlers[def.name];
     if (handler) registerTool(def.name, def, handler);
   }
 

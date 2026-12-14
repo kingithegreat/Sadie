@@ -2142,6 +2142,31 @@ ${buildImproveUserPrompt(draft)}`,
     return { automations: readAutomations() };
   });
 
+  ipcMain.handle('homebot:projects-list', async (_ev, args: Record<string, any> = {}) => {
+    const { projectsListHandler } = await import('./tools/projects');
+    return projectsListHandler(args, { executionId: `ipc-${Date.now()}` });
+  });
+
+  ipcMain.handle('homebot:projects-status', async (_ev, args: Record<string, any> = {}) => {
+    const { projectsStatusHandler } = await import('./tools/projects');
+    return projectsStatusHandler(args, { executionId: `ipc-${Date.now()}` });
+  });
+
+  ipcMain.handle('homebot:projects-run-workflow', async (_ev, args: Record<string, any> = {}) => {
+    const { projectsRunWorkflowHandler } = await import('./tools/projects');
+    return projectsRunWorkflowHandler(args, { executionId: `ipc-${Date.now()}` });
+  });
+
+  ipcMain.handle('homebot:projects-nuvu-status', async () => {
+    const { nuvuStationStatusHandler } = await import('./tools/projects');
+    return nuvuStationStatusHandler({}, { executionId: `ipc-${Date.now()}` });
+  });
+
+  ipcMain.handle('homebot:projects-seed-automations', async (_ev, args: Record<string, any> = {}) => {
+    const { projectsSeedAutomationsHandler } = await import('./tools/projects');
+    return projectsSeedAutomationsHandler(args, { executionId: `ipc-${Date.now()}` });
+  });
+
   /**
    * Fetch a set of RSS/Atom feeds for the Feeds panel.
    *

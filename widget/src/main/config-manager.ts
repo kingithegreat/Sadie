@@ -345,6 +345,14 @@ export const DEFAULT_SETTINGS: Settings = {
     run_automation: true,
     update_automation: true,
     delete_automation: false,
+    // Project Brain — multi-project status, whitelisted workflows, Nuvu Radio & automation presets
+    projects_list: true,
+    projects_status: true,
+    projects_register: true,
+    projects_run_workflow: true,
+    projects_batch_sweep: true,
+    nuvu_station_status: true,
+    projects_seed_automations: true,
     // Reminders & calendar — read-only safe
     list_reminders: true,
     set_reminder: true,

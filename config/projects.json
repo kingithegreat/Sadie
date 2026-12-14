@@ -1,0 +1,177 @@
+{
+  "$schema_version": 1,
+  "owner": "kingithegreat",
+  "defaultSearchRoots": [
+    "~/Projects",
+    "~/kingithegreat",
+    "~/Documents/GitHub",
+    "~/Desktop",
+    "~"
+  ],
+  "projects": [
+    {
+      "id": "nuvu-radio",
+      "name": "Nuvu Radio",
+      "description": "Free 24/7 virtual-live community web radio for independent artists (Next.js PWA + Supabase + Vercel).",
+      "repo": "kingithegreat/nuvu-radio",
+      "liveUrl": "https://nuvu-radio.vercel.app",
+      "adminUrl": "https://nuvu-radio.vercel.app/admin",
+      "tags": ["active", "web", "music", "vercel", "supabase"],
+      "supabaseRef": "gfjeobypmuubapwchzda",
+      "vercelProject": "nuvu-radio",
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only", "origin", "main"], "description": "Pull latest main" },
+        "lint": { "bin": "npm", "args": ["run", "lint"], "description": "Run ESLint" },
+        "typecheck": { "bin": "npm", "args": ["run", "typecheck"], "description": "Run TypeScript typecheck" },
+        "test": { "bin": "npm", "args": ["test"], "description": "Run unit tests" },
+        "build": { "bin": "npm", "args": ["run", "build"], "description": "Run Next.js production build" },
+        "auditor": { "bin": "node", "args": ["auditor/src/audit.mjs", "--supabase"], "description": "Run local audio auditor (ffmpeg + fpcalc) against Supabase" },
+        "auditor-hls": { "bin": "node", "args": ["auditor/src/audit.mjs", "--supabase", "--hls-backfill"], "description": "Run auditor + generate HLS streams for approved tracks" }
+      }
+    },
+    {
+      "id": "homebot",
+      "name": "HomeBot (Sadie)",
+      "description": "Private desktop AI assistant, automation center, and master brain for all projects.",
+      "repo": "kingithegreat/Sadie",
+      "tags": ["active", "desktop", "ai", "core"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only", "origin", "main"], "description": "Pull latest main" },
+        "lint": { "bin": "npm", "args": ["--prefix", "widget", "run", "lint"], "description": "Lint widget" },
+        "test": { "bin": "npm", "args": ["--prefix", "widget", "test"], "description": "Run Jest test suite" },
+        "build": { "bin": "npm", "args": ["--prefix", "widget", "run", "build"], "description": "Build Electron app" }
+      }
+    },
+    {
+      "id": "comand",
+      "name": "Comand",
+      "description": "Strategy game deployed on Vercel.",
+      "repo": "kingithegreat/comand",
+      "vercelProject": "comand",
+      "tags": ["active", "game", "vercel"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only"], "description": "Pull latest changes" },
+        "test": { "bin": "npm", "args": ["test"], "description": "Run tests" },
+        "build": { "bin": "npm", "args": ["run", "build"], "description": "Build project" }
+      }
+    },
+    {
+      "id": "bussnessbuilder",
+      "name": "Business Builder",
+      "description": "Shopfront builder web app.",
+      "repo": "kingithegreat/bussnessbuilder",
+      "tags": ["active", "web", "business"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only"], "description": "Pull latest changes" },
+        "build": { "bin": "npm", "args": ["run", "build"], "description": "Build project" }
+      }
+    },
+    {
+      "id": "quoteflow",
+      "name": "QoteFlow",
+      "description": "Quote generation tool for service businesses.",
+      "repo": "kingithegreat/QoteFlow",
+      "tags": ["web", "business"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only"], "description": "Pull latest changes" },
+        "build": { "bin": "npm", "args": ["run", "build"], "description": "Build project" }
+      }
+    },
+    {
+      "id": "freelance-site",
+      "name": "Freelance Shopfront",
+      "description": "Freelance shopfront — websites, web apps and games (Tauranga NZ).",
+      "repo": "kingithegreat/freelance-site",
+      "tags": ["web", "business"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only"], "description": "Pull latest changes" }
+      }
+    },
+    {
+      "id": "portfolio",
+      "name": "Portfolio Hub",
+      "description": "GitHub Pages portfolio site.",
+      "repo": "kingithegreat/kingithegreat.github.io",
+      "liveUrl": "https://kingithegreat.github.io",
+      "vercelProject": "kingithegreat-github-io",
+      "tags": ["web"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only"], "description": "Pull latest changes" }
+      }
+    },
+    {
+      "id": "yt-dlp-mcp",
+      "name": "yt-dlp MCP Server",
+      "description": "Standalone MCP server exposing yt-dlp video tools for HomeBot and other MCP clients.",
+      "repo": "kingithegreat/yt-dlp-mcp",
+      "tags": ["ai", "mcp", "tool"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only"], "description": "Pull latest changes" },
+        "build": { "bin": "npm", "args": ["run", "build"], "description": "Build MCP server" }
+      }
+    },
+    {
+      "id": "princess-ninja",
+      "name": "Princess Ninja",
+      "description": "Endless Runner where style points matter.",
+      "repo": "kingithegreat/Princess-Ninja",
+      "tags": ["game"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only"], "description": "Pull latest changes" }
+      }
+    },
+    {
+      "id": "slots-game",
+      "name": "Slots Game",
+      "description": "Freemium slots game.",
+      "repo": "kingithegreat/slots-game",
+      "tags": ["game"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only"], "description": "Pull latest changes" }
+      }
+    },
+    {
+      "id": "pyespa-lawncare-demo",
+      "name": "BusinessFlow Demo (Lawn Care)",
+      "description": "Founding-customer showcase site template.",
+      "repo": "kingithegreat/pyespa-lawncare-demo",
+      "tags": ["web", "business", "template"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only"], "description": "Pull latest changes" }
+      }
+    },
+    {
+      "id": "site-template",
+      "name": "Site Ship Template",
+      "description": "Scaffold source for the website-ship pipeline.",
+      "repo": "kingithegreat/site-template",
+      "tags": ["web", "template"],
+      "workflows": {
+        "pull": { "bin": "git", "args": ["pull", "--ff-only"], "description": "Pull latest changes" }
+      }
+    }
+  ],
+  "automationPresets": [
+    {
+      "id": "preset-morning-projects-brief",
+      "name": "Morning All-Projects Health Sweep",
+      "description": "Check live URLs, git status, open PRs, and CI status across all active projects every morning.",
+      "schedule": "0 8 * * *",
+      "prompt": "Run projects_batch_sweep with preset 'health_sweep' and tag 'active', plus nuvu_station_status. Summarize anything that needs my attention: offline sites, failing CI, open PRs, dirty repos, or Nuvu Radio issues."
+    },
+    {
+      "id": "preset-nuvu-auditor-loop",
+      "name": "Nuvu Radio Audio Auditor + HLS",
+      "description": "Automatically audit pending Nuvu Radio uploads and generate HLS streams on this PC every 30 minutes.",
+      "schedule": "*/30 * * * *",
+      "prompt": "Run projects_run_workflow for project_id 'nuvu-radio' with workflow 'auditor-hls'. Report how many tracks were audited or transcoded and whether any failed."
+    },
+    {
+      "id": "preset-weekly-pull-test",
+      "name": "Weekly Pull & Test Active Repos",
+      "description": "Pull latest main and run tests on all locally cloned active projects.",
+      "schedule": "0 9 * * 1",
+      "prompt": "Run projects_batch_sweep with preset 'pull_and_test' and tag 'active'. Summarize which repos updated cleanly and flag any test failures."
+    }
+  ]
+}
