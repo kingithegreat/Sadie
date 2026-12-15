@@ -1180,6 +1180,18 @@ const electronAPI: ElectronAPI = {
   testN8nConnection: async (data: { baseUrl?: string; apiKey?: string }) =>
     ipcRenderer.invoke('homebot:n8n-test-connection', data),
 
+  // Project Brain (multi-project status, whitelisted workflows, Nuvu Radio, automation presets)
+  listProjects: async (args?: { tag?: string }) =>
+    ipcRenderer.invoke('homebot:projects-list', args || {}),
+  getProjectsStatus: async (args?: { project_id?: string; tag?: string; include_github?: boolean }) =>
+    ipcRenderer.invoke('homebot:projects-status', args || {}),
+  runProjectWorkflow: async (args: { project_id: string; workflow: string }) =>
+    ipcRenderer.invoke('homebot:projects-run-workflow', args),
+  getNuvuStatus: async () =>
+    ipcRenderer.invoke('homebot:projects-nuvu-status'),
+  seedProjectAutomations: async (args?: { enabled?: boolean }) =>
+    ipcRenderer.invoke('homebot:projects-seed-automations', args || {}),
+
   // Quiz mode
   generateQuiz: async (params: any) =>
     ipcRenderer.invoke('homebot:generate-quiz', params),

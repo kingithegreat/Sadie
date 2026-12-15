@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { SavedAutomation, UpgradePrompt } from '../../shared/types';
+import { ProjectsHubPanel } from './ProjectsHubPanel';
 import { UpgradeModal } from './UpgradeModal';
 
 /** Detects the structured upgrade response a gated IPC handler returns. */
@@ -136,6 +137,7 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
   const [deploying, setDeploying] = useState(false);
   const [n8nOnline, setN8nOnline] = useState(false);
   const [n8nBase, setN8nBase] = useState('http://localhost:5678');
+  const [showProjectsHub, setShowProjectsHub] = useState(false);
   const [upgradePrompt, setUpgradePrompt] = useState<UpgradePrompt | null>(null);
   const [isPro, setIsPro] = useState(true); // assume unlocked until status resolves
   const [checkoutUrl, setCheckoutUrl] = useState('homebot://upgrade');
@@ -493,6 +495,13 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
           {isCreating ? '✕ Cancel' : '+ New Automation'}
         </button>
         <button
+          type="button"
+          className={showProjectsHub ? 'btn-primary' : 'btn-secondary'}
+          onClick={() => setShowProjectsHub(v => !v)}
+        >
+          {showProjectsHub ? '✕ Hide Projects Brain' : '🧠 Projects Brain'}
+        </button>
+        <button
           className="btn-secondary"
           onClick={loadAutomations}
           disabled={loading}
@@ -520,6 +529,10 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
           </>
         )}
       </div>
+
+      {showProjectsHub && (
+        <ProjectsHubPanel onAutomationsSeeded={loadAutomations} />
+      )}
 
       {isCreating && (
         <div className="automation-create-form">

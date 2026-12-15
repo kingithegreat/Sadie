@@ -1329,6 +1329,11 @@ export interface ElectronAPI {
 
   // Automation Center
   loadAutomations?: () => Promise<{ automations: SavedAutomation[] }>;
+  listProjects?: (args?: { tag?: string }) => Promise<{ success: boolean; result?: any; error?: string }>;
+  getProjectsStatus?: (args?: { project_id?: string; tag?: string; include_github?: boolean }) => Promise<{ success: boolean; result?: any; error?: string }>;
+  runProjectWorkflow?: (args: { project_id: string; workflow: string }) => Promise<{ success: boolean; result?: any; error?: string }>;
+  getNuvuStatus?: () => Promise<{ success: boolean; result?: any; error?: string }>;
+  seedProjectAutomations?: (args?: { enabled?: boolean }) => Promise<{ success: boolean; result?: any; error?: string }>;
   createAutomation?: (data: { name: string; description: string; instructions: string; trigger: string; scheduleMinutes?: number; watchPath?: string; watchPattern?: string; n8nWebhookUrl?: string; deployToN8n?: boolean }) => Promise<{ automation: SavedAutomation; error?: string }>;
   updateAutomation?: (data: { id: string; enabled?: boolean; name?: string; description?: string; instructions?: string; trigger?: string; scheduleMinutes?: number; watchPath?: string; watchPattern?: string; n8nWebhookUrl?: string }) => Promise<{ success: boolean; error?: string }>;
   /**

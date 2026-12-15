@@ -58,10 +58,12 @@ import { automationToolDefs, automationToolHandlers } from './automation';
 import { skillToolDefs, skillToolHandlers } from './skills';
 import { crmToolDefs, crmToolHandlers } from './crm';
 import { browserControlToolDefs, browserControlToolHandlers } from './browser-control';
+import { projectBrainToolDefs, projectBrainToolHandlers } from './projects';
 import { initializeBundledModules } from '../modules/bundled';
 import { initializeMcpServers, seedMcpDefaults, discoverExternalMcpServers } from '../mcp-client';
 import { logTelemetryEvent } from '../utils/logger';
 import { getAllToolDefinitions, getTool, registerTool } from './registry';
+import { getModelCapabilityProfile } from '../router/model-capabilities';
 export { getAllToolDefinitions, getTool, hasTool, registerTool } from './registry';
 
 /** Classify a tool error into a coarse category for metrics aggregation */
@@ -460,6 +462,73 @@ export function getSmallModelTools(options?: { excludeDocumentTools?: boolean; c
   }
 
   return selected.slice(0, SMALL_MODEL_MAX_TOOLS).map(toCompactOllamaTool);
+}
+
+/**
+ * Capability-aware tool selector for any AI model (local Ollama or cloud).
+ * Ensures each model only receives tools matching its tier & complexity budget
+ * (none=0, minimal<=6, compact<=16, standard<=32, full=all focused).
+ */
+export function getToolDefinitionsForModel(
+  modelName: string,
+  options?: { provider?: string; excludeDocumentTools?: boolean; categories?: string[]; query?: string },
+): ToolDefinition[] {
+  const cap = getModelCapabilityProfile(modelName, options?.provider);
+  if (!cap.supportsTools || cap.maxTools <= 0) return [];
+
+  const disallowedCats = new Set(cap.disallowedCategories);
+  const disallowedTools = new Set(cap.disallowedTools);
+  const filterAllowed = (list: ToolDefinition[]) =>
+    list.filter(t => !disallowedTools.has(t.name) && (!t.category || !disallowedCats.has(t.category)));
+
+  if (cap.tier === 'minimal' || cap.tier === 'compact') {
+    let pool = filterAllowed(getAllToolDefinitions());
+    if (options?.excludeDocumentTools) {
+      pool = pool.filter(t => !DOCUMENT_TOOL_NAMES.includes(t.name));
+    }
+    const core = pool.filter(t => SMALL_MODEL_CORE_TOOLS.has(t.name));
+    const wantsCats = !!(options?.categories && options.categories.length > 0);
+    const catSlots = cap.tier === 'minimal' ? 2 : SMALL_MODEL_CATEGORY_SLOTS;
+    const coreBudget = wantsCats ? Math.max(0, cap.maxTools - catSlots) : cap.maxTools;
+    const selected: ToolDefinition[] = [];
+    const seen = new Set<string>();
+    for (const t of core) {
+      if (selected.length >= coreBudget) break;
+      selected.push(t);
+      seen.add(t.name);
+    }
+    if (wantsCats) {
+      const cats = new Set(options!.categories);
+      const candidates = pool.filter(t => !seen.has(t.name) && t.category && cats.has(t.category));
+      const ranked = options?.query ? rankToolsByQuery(candidates, options.query) : candidates;
+      for (const t of ranked) {
+        if (selected.length >= cap.maxTools) break;
+        selected.push(t);
+        seen.add(t.name);
+      }
+      for (const t of core) {
+        if (selected.length >= cap.maxTools) break;
+        if (!seen.has(t.name)) { selected.push(t); seen.add(t.name); }
+      }
+    }
+    return selected.slice(0, cap.maxTools);
+  }
+
+  const focused = filterAllowed(
+    getFocusedToolDefinitions({ excludeDocumentTools: options?.excludeDocumentTools, categories: options?.categories }),
+  );
+  if (!Number.isFinite(cap.maxTools) || focused.length <= cap.maxTools) return focused;
+  const ranked = options?.query ? rankToolsByQuery(focused, options.query) : focused;
+  return ranked.slice(0, cap.maxTools);
+}
+
+export function getOllamaToolsForModel(
+  modelName: string,
+  options?: { excludeDocumentTools?: boolean; categories?: string[]; query?: string },
+): OllamaTool[] {
+  const cap = getModelCapabilityProfile(modelName, 'ollama');
+  const defs = getToolDefinitionsForModel(modelName, { ...options, provider: 'ollama' });
+  return defs.map(cap.compactSchemas ? toCompactOllamaTool : toOllamaTool);
 }
 
 /**
@@ -1099,6 +1168,12 @@ export function initializeTools(force = false): void {
   // Register CRM tools (companies, contacts, deals, activities, tasks, brief)
   for (const def of crmToolDefs) {
     const handler = crmToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register Project Brain tools (multi-project control, workflows, Nuvu Radio, automation presets)
+  for (const def of projectBrainToolDefs) {
+    const handler = projectBrainToolHandlers[def.name];
     if (handler) registerTool(def.name, def, handler);
   }
 

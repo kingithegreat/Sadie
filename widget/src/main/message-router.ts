@@ -11,7 +11,7 @@ import { readWorkspaceTranscript, workspaceTranscriptModelMessages } from './wor
 import { IPC_SEND_MESSAGE, HOMEBOT_WEBHOOK_PATH, DEFAULT_OLLAMA_URL } from '../shared/constants';
 import { HOMEBOT_SYSTEM_PROMPT, HOMEBOT_SYSTEM_PROMPT_COMPACT } from '../shared/system-prompt';
 import { getSkillCatalogue, matchSkills } from './skills';
-import { initializeTools, getFocusedOllamaTools, getFocusedToolDefinitions, getSmallModelTools, executeToolBatch, previewBatch, ToolCall, ToolContext } from './tools';
+import { initializeTools, getOllamaToolsForModel, getToolDefinitionsForModel, executeToolBatch, previewBatch, ToolCall, ToolContext } from './tools';
 import { formatBatchPreviewForChat } from '../../../src/trust/batch';
 import { isModelRouterChatEnabled, routeChatThroughModelRouter, runVibeCodeChatTurn, vibeCodeTaskFor } from './model-router-chat';
 import { evaluateToolResults } from './reflection-validator';
@@ -33,6 +33,7 @@ import {
   describeCloudTarget,
 } from './router/error-recovery';
 import { isSmallModel, OLLAMA_CHAT_MODEL } from './router/model-size';
+import { getModelCapabilityProfile } from './router/model-capabilities';
 import { readOllamaChatStream } from './router/ollama-chat-stream';
 import {
   formatWebSearchResult,
@@ -1895,7 +1896,7 @@ export function detectToolCategories(message: string): string[] {
     && /\b(launch|app|application|program|spotify|chrome|firefox|edge|notepad|calculator|explorer|vscode|code|discord|slack|steam|outlook|word|excel)\b/.test(m)) {
     cats.add('system');
   }
-  if (/\b(clipboard|copy|paste)\b/.test(m)) cats.add('utility');
+  if (/\b(clipboard|copy|paste|nuvu|radio|projects?|auditor|workflows?|automate|automations?|deploy|vercel|supabase)\b/.test(m)) cats.add('utility');
   // CRM had NO patterns here, and getSmallModelTools only adds category tools
   // when a category matched — so crm_* was never offered to a small model for
   // any message. Observed live: "add a company called Test Ltd" made the model
@@ -2354,7 +2355,7 @@ export async function streamFromLLM(
         || customConfig.provider === 'google-ai-studio'
         || customConfig.provider === 'custom';
       const toolDefs = providerSupportsTools && shouldOfferTools
-        ? getFocusedToolDefinitions({ excludeDocumentTools: !hasDocuments, categories: intentCategories })
+        ? getToolDefinitionsForModel(customConfig.model || '', { provider: customConfig.provider, excludeDocumentTools: !hasDocuments, categories: intentCategories, query: message })
         : undefined;
       let cloudSettled = false;
       let cloudHadOutput = false;
@@ -2470,7 +2471,7 @@ export async function streamFromLLM(
       const codeToolDefs = codeProviderSupportsTools
         && !inlineDraft
         && shouldOfferToolsForMessage(message, { hasDocuments })
-        ? getFocusedToolDefinitions({ excludeDocumentTools: !hasDocuments, categories: intentCategories })
+        ? getToolDefinitionsForModel(preferredCodeModelForApi, { provider: codeApiProvider, excludeDocumentTools: !hasDocuments, categories: intentCategories, query: message })
         : undefined;
 
       const toolRoundTrip = createCustomToolRoundTrip({
@@ -2846,22 +2847,17 @@ export async function streamFromOllamaWithTools(
   // Only include document tools when documents are actually attached to THIS message.
   // Never offer tools for synthesis calls — the model already has the data it needs
   // and offering tools causes it to redundantly call web_search, blowing the context.
-  // For small models, use the compact core-tool set instead of all 80+ tools.
-  const isAgentic = options?.agenticMode === true;
+  // For small models, capability gating keeps the compact tool set even in agentic mode.
   // One decision, made above where the model choice also needs it. Computing
   // it twice is how the model came to be picked as if no tools were coming
   // while tools were in fact offered.
   const shouldOfferTools = willUseTools;
-  let tools = (modelSupportsTools && shouldOfferTools)
-    ? (smallModel && !isAgentic
-      // The message itself decides WHICH category tools get the few slots
-      // available — without it they were taken in registration order, so a
-      // request about stale deals was handed four CRM tools that create things.
-      ? getSmallModelTools({ excludeDocumentTools: !hasDocuments, categories: intentCategories, query: message })
-      : getFocusedOllamaTools({ excludeDocumentTools: !hasDocuments, categories: intentCategories }))
+  let modelCap = getModelCapabilityProfile(model, 'ollama');
+  let tools = (modelSupportsTools && modelCap.supportsTools && shouldOfferTools)
+    ? getOllamaToolsForModel(model, { excludeDocumentTools: !hasDocuments, categories: intentCategories, query: message })
     : undefined;
   
-  console.log(`[HomeBot] streamFromOllamaWithTools: model=${model}, images=${imageData.length}, tools=${tools?.length || 0}, history=${history.length}, uncensored=${uncensoredModeEnabled}, hasDocuments=${hasDocuments}, isGreeting=${skipToolsForGreeting}, message="${message.substring(0, 30)}..."`);
+  console.log(`[HomeBot] streamFromOllamaWithTools: model=${model} (tier=${modelCap.tier}, think=${modelCap.ollamaThink}), images=${imageData.length}, tools=${tools?.length || 0}, history=${history.length}, uncensored=${uncensoredModeEnabled}, hasDocuments=${hasDocuments}, isGreeting=${skipToolsForGreeting}, message="${message.substring(0, 30)}..."`);
   const ollamaBase = getConfiguredOllamaBaseUrl();
   
   // Tool execution context
@@ -2891,6 +2887,8 @@ export async function streamFromOllamaWithTools(
         messages,
         stream: true,
         keep_alive: '30m',
+        // Keep native thinking active on reasoning models even when tools are attached.
+        ...(modelCap.ollamaThink ? { think: true } : {}),
         // mirostat 2 controls perplexity dynamically — temperature/top_p are ignored when mirostat is active
         options: generationOptions()
       };
@@ -2911,6 +2909,15 @@ export async function streamFromOllamaWithTools(
         const code = primaryErr?.code || '';
         const status = primaryErr?.response?.status;
         const errMsg = (primaryErr?.response?.data?.error || primaryErr?.message || '').toLowerCase();
+        // If an older Ollama build rejects the `think` flag, retry cleanly without it.
+        if (requestBody.think && status === 400 && errMsg.includes('think')) {
+          delete requestBody.think;
+          response = await axios.post(`${ollamaBase}/api/chat`, requestBody, {
+            responseType: 'stream',
+            timeout: 0,
+            signal: controller.signal
+          });
+        } else {
         const isModelError = status === 404 || errMsg.includes('not found') || errMsg.includes('model');
         
         if (isModelError && round === 0) {
@@ -2921,6 +2928,9 @@ export async function streamFromOllamaWithTools(
             console.warn(`[HomeBot] Primary model "${requestBody.model}" failed (${code || status}), failing over to "${fallbackModel}"`);
             onChunk(`⚠️ Model "${requestBody.model}" unavailable — switching to ${fallbackModel}\n\n`);
             requestBody.model = fallbackModel;
+            modelCap = getModelCapabilityProfile(fallbackModel, 'ollama');
+            if (modelCap.ollamaThink) requestBody.think = true;
+            else delete requestBody.think;
             // Adjust system prompt for the fallback model's size
             const fbSmall = isSmallModel(fallbackModel);
             if (fbSmall !== smallModel) {
@@ -2931,15 +2941,16 @@ export async function streamFromOllamaWithTools(
                 if (entry.role === 'system') entry.content = String(entry.content).replace(systemPromptWithGuidelines, newPrompt);
               }
               smallModel = fbSmall;
-              if (!disableTools && willUseTools) {
-                tools = fbSmall && !isAgentic
-                  ? getSmallModelTools({ excludeDocumentTools: !hasDocuments, categories: intentCategories, query: message })
-                  : getFocusedOllamaTools({ excludeDocumentTools: !hasDocuments, categories: intentCategories });
-                if (tools?.length) requestBody.tools = tools;
-                else delete requestBody.tools;
-              }
-              requestBody.options = generationOptions();
             }
+            if (!disableTools && willUseTools && modelCap.supportsTools) {
+              tools = getOllamaToolsForModel(fallbackModel, { excludeDocumentTools: !hasDocuments, categories: intentCategories, query: message });
+              if (tools?.length) requestBody.tools = tools;
+              else delete requestBody.tools;
+            } else {
+              tools = undefined;
+              delete requestBody.tools;
+            }
+            requestBody.options = generationOptions();
             response = await axios.post(`${ollamaBase}/api/chat`, requestBody, {
               responseType: 'stream',
               timeout: 0,
@@ -2952,6 +2963,7 @@ export async function streamFromOllamaWithTools(
           }
         } else {
           throw primaryErr;
+        }
         }
       }
 
