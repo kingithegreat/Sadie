@@ -1176,6 +1176,18 @@ const electronAPI: ElectronAPI = {
     ipcRenderer.invoke('homebot:delete-automation', data),
   runAutomation: async (data: any) =>
     ipcRenderer.invoke('homebot:run-automation', data),
+  // Automation Center → Credentials. Responses carry metadata and
+  // "is set" flags only — never a secret value or the n8n API key.
+  automationCredentialsList: async () =>
+    ipcRenderer.invoke('homebot:automation-credentials-list'),
+  automationCredentialSave: async (data: any) =>
+    ipcRenderer.invoke('homebot:automation-credentials-save', data),
+  automationCredentialDelete: async (data: { id: string; force?: boolean }) =>
+    ipcRenderer.invoke('homebot:automation-credentials-delete', data),
+  automationCredentialTest: async (data: { id: string }) =>
+    ipcRenderer.invoke('homebot:automation-credentials-test', data),
+  automationN8nKeySave: async (data: { apiKey?: string; clear?: boolean; baseUrl?: string }) =>
+    ipcRenderer.invoke('homebot:automation-credentials-n8n-key', data),
   // Test n8n reachability + API-key auth (values may be unsaved Settings input)
   testN8nConnection: async (data: { baseUrl?: string; apiKey?: string }) =>
     ipcRenderer.invoke('homebot:n8n-test-connection', data),

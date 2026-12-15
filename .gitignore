@@ -164,3 +164,6 @@ workspace/
 /artifacts/ide-native-zero-retry/host-protocol-*/
 /artifacts/ide-native-zero-retry/pending-job-observation-plain.json
 /artifacts/ide-native-zero-retry/pending-job-observation-sdk-gate.json
+
+# Automation Center credential metadata lives in Electron userData; never commit a copy.
+automation-credentials.json

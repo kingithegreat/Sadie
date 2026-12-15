@@ -75,6 +75,9 @@ import { logTelemetryEvent, readToolCallAggregates } from './utils/logger';
 import { createAndActivateWorkflow, deleteWorkflow, ensureWebFetchWorkflow, registerN8nConnectionProvider, verifyN8nConnection } from './n8n-api';
 import { automationEditConflict } from './automation-edit-consistency';
 import { gatedAutomationHandler } from '../../../src/handlers/automationCenter';
+import { registerAutomationCredentialHandlers } from './automation-credentials-ipc';
+import { nextScheduledDelayMs } from './automation-schedule';
+import { extractN8nRunResult } from './automation-n8n-result';
 import { buildAvoidClause, fillQuiz } from '../../../src/quiz/generate';
 import {
   getCurrentTier,
@@ -2267,7 +2270,8 @@ ${buildImproveUserPrompt(draft)}`,
         automation.n8nWorkflowId = wf.id;
         console.log('[Automation] n8n workflow deployed:', wf.webhookUrl);
       } catch (err: any) {
-        console.error('[Automation] n8n deploy failed:', err);
+        // Message only: a raw axios error carries request headers and body.
+        console.error('[Automation] n8n deploy failed:', err?.message || String(err));
         error = `n8n deploy failed: ${err?.message || err}. Automation created without n8n — will use local tools.`;
       }
     }
@@ -2434,12 +2438,7 @@ ${buildImproveUserPrompt(draft)}`,
           headers: homebotWebhookHeaders({ 'Content-Type': 'application/json' }),
         });
 
-        const data = n8nRes.data;
-        resultText = data?.output
-          || data?.data?.assistant?.content
-          || data?.message?.content
-          || data?.result
-          || (typeof data === 'string' ? data : JSON.stringify(data, null, 2));
+        resultText = extractN8nRunResult(n8nRes.data);
       } catch (err: any) {
         const status = err?.response?.status;
 
@@ -2596,6 +2595,8 @@ ${buildImproveUserPrompt(draft)}`,
   // app's Pro tier so those tools are fenced the same way the IPC channels are.
   registerAutomationRunner(executeAutomation);
   registerAutomationTierProvider(getCurrentTier);
+  // Automation Center → Credentials (store, n8n sync, test, n8n API key).
+  registerAutomationCredentialHandlers(getCurrentTier);
 
   // Feed the n8n layer the URL + API key from Settings, so workflow
   // management authenticates through HomeBot's own configuration (REST API)
@@ -2620,29 +2621,47 @@ ${buildImproveUserPrompt(draft)}`,
   // produced it. The resync below only touches timers whose signature changed
   // — rebuilding every timer on each 60s tick would reset the interval before
   // it could ever elapse, so scheduled automations would never fire.
-  const automationTimers = new Map<string, { timer: ReturnType<typeof setInterval>; sig: string }>();
+  const automationTimers = new Map<string, { timer: ReturnType<typeof setTimeout>; sig: string }>();
 
   function scheduleSignature(auto: any): string {
     return `${auto.scheduleMinutes}`;
   }
 
-  function makeAutomationTimer(id: string, ms: number): ReturnType<typeof setInterval> {
-    return setInterval(async () => {
+  /**
+   * One self-rescheduling timeout per automation. The first delay counts from
+   * the last run (see automation-schedule.ts), so a restart no longer resets
+   * the clock and a run that came due while the app was closed still happens.
+   */
+  function armAutomationTimer(id: string, ms: number, delay: number): void {
+    const entry = automationTimers.get(id);
+    if (!entry) return;
+    const timer = setTimeout(async () => {
+      const current = automationTimers.get(id);
+      if (!current || current.timer !== timer) return; // disarmed or re-armed meanwhile
       const fresh = readAutomations().find((a: any) => a.id === id);
-      if (!fresh || !fresh.enabled) return;
-      console.log(`[Automation] Running scheduled: "${fresh.name}"`);
-      const result = await executeAutomation(fresh);
-      // Notify renderer
-      try {
-        const win = BrowserWindow.getAllWindows()[0];
-        if (win && !win.isDestroyed()) {
-          win.webContents.send('homebot:reminder-fired', {
-            message: `Automation "${fresh.name}" completed: ${result.result || result.error || 'done'}`,
-            label: fresh.name,
-          });
+      if (fresh && fresh.enabled) {
+        console.log(`[Automation] Running scheduled: "${fresh.name}"`);
+        let result: { success: boolean; result?: string; error?: string };
+        try {
+          result = await executeAutomation(fresh);
+        } catch (err: any) {
+          result = { success: false, error: err?.message || String(err) };
         }
-      } catch { /* ignore */ }
-    }, ms);
+        // Notify renderer
+        try {
+          const win = BrowserWindow.getAllWindows()[0];
+          if (win && !win.isDestroyed()) {
+            win.webContents.send('homebot:reminder-fired', {
+              message: `Automation "${fresh.name}" completed: ${result.result || result.error || 'done'}`,
+              label: fresh.name,
+            });
+          }
+        } catch { /* ignore */ }
+      }
+      if (automationTimers.get(id)?.timer === timer) armAutomationTimer(id, ms, ms);
+    }, delay);
+    (timer as any).unref?.();
+    entry.timer = timer;
   }
 
   function startAutomationSchedule() {
@@ -2658,7 +2677,7 @@ ${buildImproveUserPrompt(draft)}`,
     for (const [id, existing] of automationTimers) {
       const want = wanted.get(id);
       if (!want || want.sig !== existing.sig) {
-        clearInterval(existing.timer);
+        clearTimeout(existing.timer);
         automationTimers.delete(id);
       }
     }
@@ -2666,7 +2685,9 @@ ${buildImproveUserPrompt(draft)}`,
     // Add timers for newly-scheduled or rescheduled automations.
     for (const [id, { ms, sig }] of wanted) {
       if (!automationTimers.has(id)) {
-        automationTimers.set(id, { timer: makeAutomationTimer(id, ms), sig });
+        const auto = automations.find((a: any) => a.id === id);
+        automationTimers.set(id, { timer: undefined as unknown as ReturnType<typeof setTimeout>, sig });
+        armAutomationTimer(id, ms, nextScheduledDelayMs(auto || {}, ms));
       }
     }
   }
@@ -2689,7 +2710,7 @@ ${buildImproveUserPrompt(draft)}`,
 
   app.on?.('before-quit', () => {
     clearInterval(scheduleResyncTimer);
-    for (const t of automationTimers.values()) clearInterval(t.timer);
+    for (const t of automationTimers.values()) clearTimeout(t.timer);
     automationTimers.clear();
   });
 

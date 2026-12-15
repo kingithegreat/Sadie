@@ -451,19 +451,24 @@ describe('AutomationCenter — n8n credential buttons', () => {
     expect(screen.getByText(/Automation Center/)).toBeInTheDocument();
   });
 
-  test('credential button calls openExternalUrl with credentials path', async () => {
+  test('the Credentials button opens the in-app Credentials section instead of n8n', async () => {
     const openExternalUrl = jest.fn().mockResolvedValue({ success: true });
     const checkConnection = jest.fn().mockResolvedValue({ n8n: 'online', ollama: 'online' });
+    const automationCredentialsList = jest.fn().mockResolvedValue({
+      success: true, credentials: [], kinds: [], n8n: { baseUrl: 'http://localhost:5678', hasApiKey: false }, encryptionAvailable: true,
+    });
     setupElectron({
       loadAutomations: jest.fn().mockResolvedValue({ automations: [] }),
       checkConnection,
       openExternalUrl,
+      automationCredentialsList,
     });
     await act(async () => { render(<AutomationCenter />); });
-    const credBtn = screen.queryByTitle(/Manage API keys/i);
-    if (credBtn) {
-      await act(async () => { fireEvent.click(credBtn); });
-      expect(openExternalUrl).toHaveBeenCalledWith('http://localhost:5678/credentials');
-    }
+    const credBtn = screen.getByRole('button', { name: /Credentials/ });
+    expect(credBtn).toHaveAttribute('title', expect.stringMatching(/encrypted/));
+    await act(async () => { fireEvent.click(credBtn); });
+    expect(automationCredentialsList).toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: /Credentials/ })).toBeInTheDocument();
+    expect(openExternalUrl).not.toHaveBeenCalledWith('http://localhost:5678/credentials');
   });
 });

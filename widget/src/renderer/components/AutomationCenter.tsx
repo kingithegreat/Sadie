@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import type { SavedAutomation, UpgradePrompt } from '../../shared/types';
 import { UpgradeModal } from './UpgradeModal';
+import { AutomationCredentials } from './AutomationCredentials';
 
 /** Detects the structured upgrade response a gated IPC handler returns. */
 function gateBlock(result: any): UpgradePrompt | null {
@@ -137,6 +138,8 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
   const [n8nOnline, setN8nOnline] = useState(false);
   const [n8nBase, setN8nBase] = useState('http://localhost:5678');
   const [upgradePrompt, setUpgradePrompt] = useState<UpgradePrompt | null>(null);
+  // Credentials live inside HomeBot now — this used to open n8n's own page.
+  const [showCredentials, setShowCredentials] = useState(false);
   const [isPro, setIsPro] = useState(true); // assume unlocked until status resolves
   const [checkoutUrl, setCheckoutUrl] = useState('homebot://upgrade');
   const [pendingDelete, setPendingDelete] = useState<SavedAutomation | null>(null);
@@ -499,16 +502,17 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
         >
           ↻ Refresh
         </button>
+        <button
+          type="button"
+          className={showCredentials ? 'btn-primary' : 'btn-secondary'}
+          onClick={() => setShowCredentials(v => !v)}
+          aria-pressed={showCredentials}
+          title="Add, edit and test the API keys, logins and n8n API key your automations use — stored encrypted on this PC and created in n8n for you"
+        >
+          🔑 Credentials
+        </button>
         {n8nOnline && (
           <>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => window.electron?.openExternalUrl?.(`${n8nBase}/credentials`)}
-              title="Manage API keys, OAuth tokens, and service credentials in n8n"
-            >
-              🔑 Credentials
-            </button>
             <button
               type="button"
               className="btn-secondary"
@@ -520,6 +524,15 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
           </>
         )}
       </div>
+
+      {showCredentials && (
+        <AutomationCredentials
+          onUpgradeRequired={(blocked) => {
+            const prompt = gateBlock(blocked);
+            if (prompt) { setIsPro(false); setUpgradePrompt(withCheckout(prompt, checkoutUrl)); }
+          }}
+        />
+      )}
 
       {isCreating && (
         <div className="automation-create-form">

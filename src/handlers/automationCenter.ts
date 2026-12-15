@@ -44,6 +44,11 @@ export const AUTOMATION_CENTER_CHANNELS: Readonly<Record<string, Capability>> = 
   'homebot:update-automation': 'automation',
   'homebot:delete-automation': 'automation',
   'homebot:run-automation': 'automation',
+  // Automation Center → Credentials (listing stays open, like load-automations).
+  'homebot:automation-credentials-save': 'automation',
+  'homebot:automation-credentials-delete': 'automation',
+  'homebot:automation-credentials-test': 'automation',
+  'homebot:automation-credentials-n8n-key': 'automation',
 };
 
 /** Is this IPC channel part of the (Pro-gated) Automation Center? */
