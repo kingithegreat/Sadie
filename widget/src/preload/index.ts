@@ -1188,6 +1188,14 @@ const electronAPI: ElectronAPI = {
     ipcRenderer.invoke('homebot:automation-credentials-test', data),
   automationN8nKeySave: async (data: { apiKey?: string; clear?: boolean; baseUrl?: string }) =>
     ipcRenderer.invoke('homebot:automation-credentials-n8n-key', data),
+  // Project Dashboard: read-only snapshot + settings. No credential values
+  // ever cross this bridge; tokens stay in the main-process credential store.
+  projectDashboardGet: async () =>
+    ipcRenderer.invoke('homebot:project-dashboard-get'),
+  projectDashboardRefresh: async () =>
+    ipcRenderer.invoke('homebot:project-dashboard-refresh'),
+  projectDashboardSaveSettings: async (settings: unknown) =>
+    ipcRenderer.invoke('homebot:project-dashboard-save-settings', settings),
   // Test n8n reachability + API-key auth (values may be unsaved Settings input)
   testN8nConnection: async (data: { baseUrl?: string; apiKey?: string }) =>
     ipcRenderer.invoke('homebot:n8n-test-connection', data),

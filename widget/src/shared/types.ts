@@ -1,6 +1,7 @@
 // ── Pro licensing / entitlements (renderer-facing mirror of src/entitlements + src/licensing) ──
 import type { StudioOutputSpec, StudioMovieResult } from './media-output';
 import type { CaptionStyle } from './caption-style';
+import type { DashboardSettings, DashboardSnapshot } from './project-dashboard-types';
 import type { StoryboardFrameProviderId, StoryboardFrameProviderStatus } from './storyboard-frame-providers';
 import type { MediaCapabilityRegistry } from './media-capability-registry';
 import type { WorkspaceDiskSnapshot, WorkspaceFileActionRequest, WorkspaceFileActionResult, WorkspaceProjectResult, WorkspaceRecoveryResult, WorkspaceRecoveryState, WorkspaceSaveOptions } from './workspace-file-types';
@@ -1353,6 +1354,11 @@ export interface ElectronAPI {
   automationCredentialDelete?: (data: { id: string; force?: boolean }) => Promise<{ success: boolean; error?: string; warning?: string; remoteFailed?: boolean; status?: string; upgrade?: unknown }>;
   automationCredentialTest?: (data: { id: string }) => Promise<{ success: boolean; credential?: AutomationCredential; error?: string; status?: string; upgrade?: unknown }>;
   automationN8nKeySave?: (data: { apiKey?: string; clear?: boolean; baseUrl?: string }) => Promise<{ success: boolean; n8n?: { baseUrl: string; hasApiKey: boolean }; error?: string; status?: string; upgrade?: unknown }>;
+
+  // Project Dashboard (read-only; snapshot and settings carry no secrets).
+  projectDashboardGet?: () => Promise<{ success: boolean; settings: DashboardSettings; snapshot: DashboardSnapshot | null }>;
+  projectDashboardRefresh?: () => Promise<{ success: boolean; snapshot?: DashboardSnapshot; error?: string; cacheError?: string }>;
+  projectDashboardSaveSettings?: (settings: DashboardSettings) => Promise<{ success: boolean; settings?: DashboardSettings; error?: string }>;
 
   // Video Editing (FFmpeg-based trim & splice)
   mediaTrimClip?: (args: { videoPath: string; startSec: number; durationSec: number }) => Promise<{

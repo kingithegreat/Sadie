@@ -76,6 +76,7 @@ import { createAndActivateWorkflow, deleteWorkflow, ensureWebFetchWorkflow, regi
 import { automationEditConflict } from './automation-edit-consistency';
 import { gatedAutomationHandler } from '../../../src/handlers/automationCenter';
 import { registerAutomationCredentialHandlers } from './automation-credentials-ipc';
+import { registerProjectDashboardHandlers } from './project-dashboard/ipc';
 import { nextScheduledDelayMs } from './automation-schedule';
 import { extractN8nRunResult } from './automation-n8n-result';
 import { buildAvoidClause, fillQuiz } from '../../../src/quiz/generate';
@@ -2597,6 +2598,8 @@ ${buildImproveUserPrompt(draft)}`,
   registerAutomationTierProvider(getCurrentTier);
   // Automation Center → Credentials (store, n8n sync, test, n8n API key).
   registerAutomationCredentialHandlers(getCurrentTier);
+  // Project Dashboard (read-only GitHub / Drive / local git status; tokens from the store above).
+  registerProjectDashboardHandlers();
 
   // Feed the n8n layer the URL + API key from Settings, so workflow
   // management authenticates through HomeBot's own configuration (REST API)
