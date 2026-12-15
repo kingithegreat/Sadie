@@ -31,6 +31,13 @@ interface AutomationTemplate {
 }
 
 const TEMPLATE_AUTOMATIONS: AutomationTemplate[] = [
+  {
+    icon: '\u{1F3AC}',
+    name: 'Video & Audio Episode Pipeline',
+    description: 'Draft script, voiceover notes, and scene checklist for a new episode, then open in Media Studio',
+    instructions: 'Create a structured episode production plan (tight dialogue script with zero awkward pauses, scene-by-scene visual prompts for Google Flow, Suno music/voiceover cues, and YouTube title + description) for the topic I provide, and save it ready for Media Studio.',
+    trigger: 'manual',
+  },
   ...CREATOR_AUTOMATION_TEMPLATES,
   {
     icon: '\u{2600}',
@@ -450,6 +457,9 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext, 
           ) : (
             <span className="engine-pill engine-pill--muted">○ n8n: Optional (local automations work without it)</span>
           )}
+        </div>
+        <div className="automation-quick-guide" role="note" aria-label="Automation quick tip" style={{ marginTop: 8, padding: '8px 12px', borderRadius: 10, background: 'rgba(127, 127, 127, 0.08)', fontSize: '0.84rem', lineHeight: 1.45 }}>
+          <strong>Quick guide:</strong> Pick a starter template or create your own routine, choose <em>Manual</em>, <em>Schedule</em>, or <em>Folder Watch</em>, then click <strong>Run</strong> — local automations work even when n8n is off.
         </div>
       </header>
 

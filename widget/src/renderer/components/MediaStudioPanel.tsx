@@ -2867,6 +2867,15 @@ ${shots.map((s, idx) => `
         ) : showApproval ? (
           <>
             <button
+              type="button"
+              className="ms-btn"
+              title="Open this video in Timeline to trim clips, balance voice & music, and export"
+              onClick={() => {
+                setSelectedJobId(j.id);
+                setActiveWorkspace('timeline');
+              }}
+            >✂️ Edit Video &amp; Audio</button>
+            <button
               className="ms-btn ms-btn--approve"
               disabled={busy === j.id || isHistoricalJob(j)}
               onClick={() => run(j.id, () => api()?.mediaApprove?.(j.id, undefined, moviePath))}
@@ -3189,6 +3198,15 @@ ${shots.map((s, idx) => `
             </span>
           ) : (
             <>
+              <button
+                type="button"
+                className="ms-btn"
+                title="Open this video in Timeline to trim clips, balance voice & music, and export"
+                onClick={() => {
+                  setSelectedJobId(j.id);
+                  setActiveWorkspace('timeline');
+                }}
+              >✂️ Edit Video &amp; Audio</button>
               {NEXT_STAGE[j.state] && (
                 <button
                   className="ms-btn"

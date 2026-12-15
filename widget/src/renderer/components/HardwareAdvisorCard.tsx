@@ -161,7 +161,8 @@ export default function HardwareAdvisorCard() {
   const load = useCallback(async () => {
     const bridge = getHardwareBridge();
     if (!bridge?.hardwareProfile) {
-      setError('Hardware profile detection is not wired in this build yet.');
+      // Hardware detection bridge is optional in test/stripped builds — stay quiet instead of showing a red alert.
+      setError('');
       return;
     }
     setLoading(true);
