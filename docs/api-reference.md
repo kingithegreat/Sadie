@@ -1028,53 +1028,60 @@ artwork retain their existing behavior.
 > IPC lists resolve literal channels and constant bindings without executing code.
 > Dynamically computed registration names require runtime inspection.
 
-**Preload methods (292)** — `window.electron`
+**Preload methods (320)** — `window.electron`
 
 ```
 addFeed                             addMessage                          browserAttach                       browserBack
 browserBounds                       browserCapture                      browserDetach                       browserForward
 browserNavigate                     browserReload                       cancelStream                        captureLogs
 captureScreen                       changesDiff                         changesList                         checkConnection
-checkOllamaInstalled                checkSubscriptionCli                clearPermissionAudit                closeWindow
-compactConversation                 createAutomation                    createConversation                  createProblemReport
-deleteAutomation                    deleteConversation                  deleteOllamaModel                   detectGpuVram
-downloadOllama                      downloadUpdate                      executeImageGenerate                exportChat
-exportConversation                  exportPermissionAudit               exportSettings                      exportTelemetryConsent
-fetchFeeds                          fetchPageContent                    generateQuiz                        generateQuizFromRag
+checkOllamaInstalled                checkSubscriptionCli                clearPermissionAudit                clipStudioDetectHighlights
+clipStudioFetchSource               clipStudioInstallYtDlp              clipStudioListExports               clipStudioRender
+clipStudioRenderBatch               clipStudioStatus                    closeWindow                         compactConversation
+createAutomation                    createConversation                  createProblemReport                 deleteAutomation
+deleteConversation                  deleteOllamaModel                   detectGpuVram                       downloadOllama
+downloadUpdate                      executeImageGenerate                exportChat                          exportConversation
+exportPermissionAudit               exportSettings                      exportTelemetryConsent              failoverStatus
+fetchFeeds                          fetchPageContent                    gdriveCancel                        gdriveConnect
+gdriveConnectionStatus              gdriveImportCredentials             gdriveRefresh                       gdriveRemove
+gdriveReuseYouTubeCredentials       gdriveSearch                        generateQuiz                        generateQuizFromRag
 generateTitle                       getAnalyticsSummary                 getBatchSummaries                   getCapabilityReport
 getConfigPath                       getConversation                     getCrmActivity                      getCrmDashboard
 getEnv                              getGeneratedImage                   getMode                             getPerfAggregates
 getPerfHistory                      getSettings                         getSupervisorStatus                 getUncensoredMode
-getWidgetMode                       hasPermission                       importSettings                      improvePrompt
-installUpdate                       invoke                              licenseActivate                     licenseDeactivate
-licenseStatus                       listAllFeeds                        listCustomLLMModels                 listFeedSources
-listMediaCapabilities               listOllamaModels                    listTools                           loadAutomations
-loadConversations                   loadQuizProgress                    maximizeWindow                      mcpAddServer
-mcpGetStatus                        mcpListServers                      mcpRemoveServer                     mcpToggleServer
-mediaAdvance                        mediaAncientPathwaysDoctor          mediaAncientPathwaysEpisodes        mediaAncientPathwaysGetAnchors
-mediaAncientPathwaysGetSprite       mediaAncientPathwaysRun             mediaAncientPathwaysSaveAnchor      mediaAncientPathwaysShowrunner
-mediaAncientPathwaysStatus          mediaAncientPathwaysSuggestAnchors  mediaApprove                        mediaCreate
-mediaDelete                         mediaDeliverToFinished              mediaFfmpegSetup                    mediaFfmpegStatus
-mediaGetExportState                 mediaList                           mediaListMusicTracks                mediaMarkPublished
-mediaMovieCancelColabJob            mediaMovieListColabJobs             mediaMovieListProjects              mediaMovieRetryColabJob
-mediaMovieRun                       mediaParseFeed                      mediaReject                         mediaRun
-mediaSaveMusicConfig                mediaSeriesSettingsDelete           mediaSeriesSettingsGet              mediaSeriesSettingsList
-mediaSeriesSettingsSave             mediaSeriesSettingsSegment          mediaSpliceVideo                    mediaStoryboardBreakdown
-mediaStoryboardConfirmPaidFrames    mediaStoryboardCreate               mediaStoryboardFrameProviders       mediaStoryboardGenerateFrame
-mediaStoryboardGenerateScript       mediaStoryboardGet                  mediaStoryboardList                 mediaStoryboardRender
-mediaStoryboardSave                 mediaStoryboardSaveScript           mediaStoryboardSetFrameProvider     mediaStoryboardSetShotImage
-mediaStoryboardSetVideoModel        mediaTrimClip                       minimizeWindow                      moduleList
-moduleSetEnabled                    onAssistantToolActivity             onBatchSummary                      onBrowserState
-onConfigRecovered                   onConfirmationRequest               onConversationCompacted             onHardwareProfileApplied
-onHideWindow                        onMediaAncientPathwaysProgress      onMediaFfmpegProgress               onMessage
-onModelFallback                     onModulesChanged                    onNavigate                          onOllamaDownloadProgress
-onOllamaStatus                      onPermissionRequest                 onProactiveBriefing                 onPullModelProgress
-onReminderFired                     onSdCppSetupProgress                onShowWindow                        onStreamChunk
-onStreamEnd                         onStreamError                       onSupervisorStatus                  onTerminalExit
-onTerminalOutput                    onTitleUpdated                      onUpdateAvailable                   onUpdateDownloaded
-onUpdateProgress                    onWhisperProgress                   onWidgetModeChanged                 onWorkspaceTaskEvent
-onWorkspaceTerminalEvent            openExternalUrl                     openFile                            parseDocument
-pullModel                           pullModelStream                     ragClear                            ragIndex
+getWidgetMode                       hardwareApplyPreset                 hardwareProfile                     hasPermission
+importSettings                      improvePrompt                       installUpdate                       invoke
+licenseActivate                     licenseDeactivate                   licenseStatus                       listAllFeeds
+listCustomLLMModels                 listFeedSources                     listMediaCapabilities               listOllamaModels
+listTools                           loadAutomations                     loadConversations                   loadQuizProgress
+maximizeWindow                      mcpAddServer                        mcpGetStatus                        mcpListServers
+mcpRemoveServer                     mcpToggleServer                     mediaAdvance                        mediaAncientPathwaysDoctor
+mediaAncientPathwaysEpisodes        mediaAncientPathwaysGetAnchors      mediaAncientPathwaysGetSprite       mediaAncientPathwaysRun
+mediaAncientPathwaysSaveAnchor      mediaAncientPathwaysShowrunner      mediaAncientPathwaysStatus          mediaAncientPathwaysSuggestAnchors
+mediaApprove                        mediaCreate                         mediaDelete                         mediaDeliverToFinished
+mediaFfmpegSetup                    mediaFfmpegStatus                   mediaGetExportState                 mediaList
+mediaListMusicTracks                mediaMarkPublished                  mediaMovieCancelColabJob            mediaMovieListColabJobs
+mediaMovieListProjects              mediaMovieRetryColabJob             mediaMovieRun                       mediaParseFeed
+mediaReject                         mediaRun                            mediaSaveMusicConfig                mediaSeriesSettingsDelete
+mediaSeriesSettingsGet              mediaSeriesSettingsList             mediaSeriesSettingsSave             mediaSeriesSettingsSegment
+mediaSpliceVideo                    mediaStoryboardBreakdown            mediaStoryboardConfirmPaidFrames    mediaStoryboardCreate
+mediaStoryboardFrameProviders       mediaStoryboardGenerateFrame        mediaStoryboardGenerateScript       mediaStoryboardGet
+mediaStoryboardList                 mediaStoryboardRender               mediaStoryboardSave                 mediaStoryboardSaveScript
+mediaStoryboardSetFrameProvider     mediaStoryboardSetShotImage         mediaStoryboardSetVideoModel        mediaTrimClip
+minimizeWindow                      moduleList                          moduleSetEnabled                    musicEngineStatus
+musicGenerate                       musicPlayTrack                      onAssistantToolActivity             onBatchSummary
+onBrowserState                      onConfigRecovered                   onConfirmationRequest               onConversationCompacted
+onHardwareProfileApplied            onHideWindow                        onMediaAncientPathwaysProgress      onMediaFfmpegProgress
+onMessage                           onModelFallback                     onModulesChanged                    onNavigate
+onOllamaDownloadProgress            onOllamaStatus                      onPermissionRequest                 onProactiveBriefing
+onPullModelProgress                 onReminderFired                     onSdCppSetupProgress                onShowWindow
+onStreamChunk                       onStreamEnd                         onStreamError                       onSupervisorStatus
+onTerminalExit                      onTerminalOutput                    onTitleUpdated                      onUpdateAvailable
+onUpdateDownloaded                  onUpdateProgress                    onVoiceWake                         onWhisperProgress
+onWidgetModeChanged                 onWorkspaceTaskEvent                onWorkspaceTerminalEvent            openExternalUrl
+openFile                            packagingGenerate                   parseDocument                       pickVideoFile
+pullModel                           pullModelStream                     radioStationOpen                    radioStationStart
+radioStationStatus                  radioStationStop                    ragClear                            ragIndex
 ragList                             readConsentLog                      readDebugLogs                       readPermissionAudit
 readTelemetryEvents                 removeFeed                          removeHideWindowListener            removeShowWindowListener
 resetPermissions                    resolveActiveModel                  restartApp                          runAutomation
@@ -1106,7 +1113,7 @@ youtubeCancel                       youtubeConnect                      youtubeC
 youtubeImportCredentials            youtubeRefresh                      youtubeRemove                       youtubeUpload
 ```
 
-**IPC channels, renderer → main (260)**
+**IPC channels, renderer → main (287)**
 
 ```
 homebot:__e2e_get_router_logs                   homebot:__e2e_invoke_tool_batch
@@ -1122,15 +1129,23 @@ homebot:capture-logs                            homebot:capture-screen
 homebot:changes-diff                            homebot:changes-list
 homebot:check-connection                        homebot:check-ollama-installed
 homebot:check-subscription-cli                  homebot:clear-permission-audit
-homebot:clipboard-write                         homebot:compact-conversation
-homebot:confirmation-response                   homebot:create-automation
-homebot:create-conversation                     homebot:delete-automation
-homebot:delete-conversation                     homebot:delete-ollama-model
-homebot:detect-gpu-vram                         homebot:download-ollama
-homebot:download-update                         homebot:export-chat
-homebot:export-consent                          homebot:export-conversation
-homebot:export-permission-audit                 homebot:export-settings
+homebot:clipboard-write                         homebot:clips:detect-highlights
+homebot:clips:fetch-source                      homebot:clips:install-ytdlp
+homebot:clips:list-exports                      homebot:clips:render
+homebot:clips:render-batch                      homebot:clips:status
+homebot:compact-conversation                    homebot:confirmation-response
+homebot:create-automation                       homebot:create-conversation
+homebot:delete-automation                       homebot:delete-conversation
+homebot:delete-ollama-model                     homebot:detect-gpu-vram
+homebot:download-ollama                         homebot:download-update
+homebot:export-chat                             homebot:export-consent
+homebot:export-conversation                     homebot:export-permission-audit
+homebot:export-settings                         homebot:failover:status
 homebot:fetch-feeds                             homebot:fetch-page-content
+homebot:gdrive:cancel                           homebot:gdrive:connect
+homebot:gdrive:import                           homebot:gdrive:refresh
+homebot:gdrive:remove                           homebot:gdrive:reuse-youtube
+homebot:gdrive:search                           homebot:gdrive:status
 homebot:generate-quiz                           homebot:generate-quiz-from-rag
 homebot:generate-title                          homebot:get-analytics-summary
 homebot:get-batch-summaries                     homebot:get-config-path
@@ -1140,7 +1155,8 @@ homebot:get-generated-image                     homebot:get-mode
 homebot:get-perf-aggregates                     homebot:get-perf-history
 homebot:get-settings                            homebot:get-supervisor-status
 homebot:get-uncensored-mode                     homebot:get-widget-mode
-homebot:grab-browse-content                     homebot:has-permission
+homebot:grab-browse-content                     homebot:hardware:apply-preset
+homebot:hardware:profile                        homebot:has-permission
 homebot:import-settings                         homebot:improve-prompt
 homebot:install-update                          homebot:license:activate
 homebot:license:deactivate                      homebot:license:status
@@ -1164,84 +1180,89 @@ homebot:media:mark-published                    homebot:media:movie:colab:cancel
 homebot:media:movie:colab:list                  homebot:media:movie:colab:retry
 homebot:media:movie:list-projects               homebot:media:movie:run
 homebot:media:music:list                        homebot:media:music:save-config
-homebot:media:parse-feed                        homebot:media:reject
-homebot:media:run                               homebot:media:series-settings:delete
-homebot:media:series-settings:get               homebot:media:series-settings:list
-homebot:media:series-settings:save              homebot:media:series-settings:segment
-homebot:media:splice-video                      homebot:media:storyboard:breakdown
-homebot:media:storyboard:confirm-paid-frames    homebot:media:storyboard:create
-homebot:media:storyboard:frame-providers        homebot:media:storyboard:generate-frame
-homebot:media:storyboard:generate-script        homebot:media:storyboard:get
-homebot:media:storyboard:list                   homebot:media:storyboard:render
-homebot:media:storyboard:save                   homebot:media:storyboard:save-script
-homebot:media:storyboard:set-frame-provider     homebot:media:storyboard:set-shot-image
-homebot:media:storyboard:set-video-model        homebot:media:trim-clip
-homebot:media:youtube:cancel                    homebot:media:youtube:connect
-homebot:media:youtube:connect-upload            homebot:media:youtube:import
-homebot:media:youtube:refresh                   homebot:media:youtube:remove
-homebot:media:youtube:status                    homebot:media:youtube:upload
-homebot:message                                 homebot:modules:list
-homebot:modules:set-enabled                     homebot:n8n-test-connection
+homebot:media:parse-feed                        homebot:media:pick-video
+homebot:media:reject                            homebot:media:run
+homebot:media:series-settings:delete            homebot:media:series-settings:get
+homebot:media:series-settings:list              homebot:media:series-settings:save
+homebot:media:series-settings:segment           homebot:media:splice-video
+homebot:media:storyboard:breakdown              homebot:media:storyboard:confirm-paid-frames
+homebot:media:storyboard:create                 homebot:media:storyboard:frame-providers
+homebot:media:storyboard:generate-frame         homebot:media:storyboard:generate-script
+homebot:media:storyboard:get                    homebot:media:storyboard:list
+homebot:media:storyboard:render                 homebot:media:storyboard:save
+homebot:media:storyboard:save-script            homebot:media:storyboard:set-frame-provider
+homebot:media:storyboard:set-shot-image         homebot:media:storyboard:set-video-model
+homebot:media:trim-clip                         homebot:media:youtube:cancel
+homebot:media:youtube:connect                   homebot:media:youtube:connect-upload
+homebot:media:youtube:import                    homebot:media:youtube:refresh
+homebot:media:youtube:remove                    homebot:media:youtube:status
+homebot:media:youtube:upload                    homebot:message
+homebot:modules:list                            homebot:modules:set-enabled
+homebot:music:generate                          homebot:music:play
+homebot:music:status                            homebot:n8n-test-connection
 homebot:open-browse                             homebot:open-external-url
 homebot:open-file                               homebot:open-web-service
-homebot:parse-document                          homebot:permission-response
-homebot:problem-report:create                   homebot:problem-report:show
-homebot:pull-model                              homebot:pull-model-stream
-homebot:rag-clear                               homebot:rag-index
-homebot:rag-list                                homebot:read-consent-log
-homebot:read-debug-logs                         homebot:read-permission-audit
-homebot:read-telemetry-events                   homebot:remove-feed
-homebot:reset-permissions                       homebot:resolve-active-model
-homebot:restart-app                             homebot:run-automation
-homebot:run-diagnostics                         homebot:save-conversation
-homebot:save-quiz-progress                      homebot:save-settings
-homebot:scheduler-add                           homebot:scheduler-list
-homebot:scheduler-remove                        homebot:scheduler-toggle
-homebot:sd-cpp:auto-setup                       homebot:sd-cpp:setup
-homebot:sd-cpp:status                           homebot:search-conversations
-homebot:set-active-conversation                 homebot:set-uncensored-mode
-homebot:show-in-folder                          homebot:skills-list
-homebot:skills-open-folder                      homebot:start-ollama
-homebot:start-speech-recognition                homebot:stop-speech-recognition
-homebot:stream-cancel                           homebot:stream-message
-homebot:terminal:close                          homebot:terminal:create
-homebot:terminal:kill                           homebot:terminal:run
-homebot:terminal:status                         homebot:toggle-widget-mode
-homebot:tts-list-voices                         homebot:tts-sample-voice
-homebot:tts-speak                               homebot:tts-stop
-homebot:unhide-feed                             homebot:update-automation
-homebot:update-message                          homebot:voice:whisper-transcribe
-homebot:web-service-status                      homebot:workspace-ai:approve-plan
-homebot:workspace-ai:checkpoint-diff            homebot:workspace-ai:checkpoints
-homebot:workspace-ai:compare-run                homebot:workspace-ai:complete
-homebot:workspace-ai:complete-setup             homebot:workspace-ai:mcp
-homebot:workspace-ai:prepare-plan               homebot:workspace-ai:restore
-homebot:workspace-ai:restore-run                homebot:workspace-ai:revoke-folder
-homebot:workspace-ai:rules                      homebot:workspace-ai:save-session
-homebot:workspace-ai:search                     homebot:workspace-ai:session
-homebot:workspace-ai:trusted-folders            homebot:workspace:choose-project
-homebot:workspace:debug                         homebot:workspace:file-action
-homebot:workspace:git-action                    homebot:workspace:git-branches
-homebot:workspace:git-checkout                  homebot:workspace:git-commit
-homebot:workspace:git-stage                     homebot:workspace:git-status
-homebot:workspace:git-unstage                   homebot:workspace:ide-settings
-homebot:workspace:language                      homebot:workspace:list
-homebot:workspace:lsp                           homebot:workspace:project-tools
-homebot:workspace:proposal-accept               homebot:workspace:proposal-reject
-homebot:workspace:proposals                     homebot:workspace:read
-homebot:workspace:recent-projects               homebot:workspace:recovery-load
-homebot:workspace:recovery-save                 homebot:workspace:replace
-homebot:workspace:root                          homebot:workspace:save
-homebot:workspace:search                        homebot:workspace:tasks:list
-homebot:workspace:tasks:run                     homebot:workspace:tasks:status
-homebot:workspace:tasks:stop                    homebot:workspace:terminal:close
-homebot:workspace:terminal:create               homebot:workspace:terminal:interrupt
-homebot:workspace:terminal:list                 homebot:workspace:terminal:profiles
-homebot:workspace:terminal:resize               homebot:workspace:terminal:write
-homebot:workspace:tests                         homebot:write-document
+homebot:packaging:generate                      homebot:parse-document
+homebot:permission-response                     homebot:problem-report:create
+homebot:problem-report:show                     homebot:pull-model
+homebot:pull-model-stream                       homebot:radio:open
+homebot:radio:start                             homebot:radio:status
+homebot:radio:stop                              homebot:rag-clear
+homebot:rag-index                               homebot:rag-list
+homebot:read-consent-log                        homebot:read-debug-logs
+homebot:read-permission-audit                   homebot:read-telemetry-events
+homebot:remove-feed                             homebot:reset-permissions
+homebot:resolve-active-model                    homebot:restart-app
+homebot:run-automation                          homebot:run-diagnostics
+homebot:save-conversation                       homebot:save-quiz-progress
+homebot:save-settings                           homebot:scheduler-add
+homebot:scheduler-list                          homebot:scheduler-remove
+homebot:scheduler-toggle                        homebot:sd-cpp:auto-setup
+homebot:sd-cpp:setup                            homebot:sd-cpp:status
+homebot:search-conversations                    homebot:set-active-conversation
+homebot:set-uncensored-mode                     homebot:show-in-folder
+homebot:skills-list                             homebot:skills-open-folder
+homebot:start-ollama                            homebot:start-speech-recognition
+homebot:stop-speech-recognition                 homebot:stream-cancel
+homebot:stream-message                          homebot:terminal:close
+homebot:terminal:create                         homebot:terminal:kill
+homebot:terminal:run                            homebot:terminal:status
+homebot:toggle-widget-mode                      homebot:tts-list-voices
+homebot:tts-sample-voice                        homebot:tts-speak
+homebot:tts-stop                                homebot:unhide-feed
+homebot:update-automation                       homebot:update-message
+homebot:voice:whisper-transcribe                homebot:web-service-status
+homebot:workspace-ai:approve-plan               homebot:workspace-ai:checkpoint-diff
+homebot:workspace-ai:checkpoints                homebot:workspace-ai:compare-run
+homebot:workspace-ai:complete                   homebot:workspace-ai:complete-setup
+homebot:workspace-ai:mcp                        homebot:workspace-ai:prepare-plan
+homebot:workspace-ai:restore                    homebot:workspace-ai:restore-run
+homebot:workspace-ai:revoke-folder              homebot:workspace-ai:rules
+homebot:workspace-ai:save-session               homebot:workspace-ai:search
+homebot:workspace-ai:session                    homebot:workspace-ai:trusted-folders
+homebot:workspace:choose-project                homebot:workspace:debug
+homebot:workspace:file-action                   homebot:workspace:git-action
+homebot:workspace:git-branches                  homebot:workspace:git-checkout
+homebot:workspace:git-commit                    homebot:workspace:git-stage
+homebot:workspace:git-status                    homebot:workspace:git-unstage
+homebot:workspace:ide-settings                  homebot:workspace:language
+homebot:workspace:list                          homebot:workspace:lsp
+homebot:workspace:project-tools                 homebot:workspace:proposal-accept
+homebot:workspace:proposal-reject               homebot:workspace:proposals
+homebot:workspace:read                          homebot:workspace:recent-projects
+homebot:workspace:recovery-load                 homebot:workspace:recovery-save
+homebot:workspace:replace                       homebot:workspace:root
+homebot:workspace:save                          homebot:workspace:search
+homebot:workspace:tasks:list                    homebot:workspace:tasks:run
+homebot:workspace:tasks:status                  homebot:workspace:tasks:stop
+homebot:workspace:terminal:close                homebot:workspace:terminal:create
+homebot:workspace:terminal:interrupt            homebot:workspace:terminal:list
+homebot:workspace:terminal:profiles             homebot:workspace:terminal:resize
+homebot:workspace:terminal:write                homebot:workspace:tests
+homebot:write-document
 ```
 
-**IPC channels, main → renderer (38)**
+**IPC channels, main → renderer (39)**
 
 ```
 homebot:assistant-tool-activity          homebot:batch-summary
@@ -1261,8 +1282,9 @@ homebot:stream-ttfb                      homebot:supervisor-status
 homebot:title-updated                    homebot:tool-call
 homebot:tool-result                      homebot:update-available
 homebot:update-downloaded                homebot:update-progress
-homebot:voice:whisper-progress           homebot:widget-mode-changed
-homebot:workspace:tasks:event            homebot:workspace:terminal:event
+homebot:voice-wake                       homebot:voice:whisper-progress
+homebot:widget-mode-changed              homebot:workspace:tasks:event
+homebot:workspace:terminal:event
 ```
 
 <!-- END GENERATED: surface-index -->
