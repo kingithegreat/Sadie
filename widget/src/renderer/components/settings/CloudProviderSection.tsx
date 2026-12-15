@@ -21,6 +21,7 @@ const PROVIDER_SHORT_NAMES: Record<string, string> = {
   anthropic: 'Anthropic',
   'claude-code': 'Claude',
   codex: 'Codex',
+  antigravity: 'Gemini (Antigravity CLI)',
   openrouter: 'OpenRouter',
   tokenrouter: 'TokenRouter',
   groq: 'Groq',
@@ -105,6 +106,7 @@ export default function CloudProviderSection() {
               <option value="anthropic">Anthropic (Claude)</option>
               <option value="claude-code">Claude subscription — no API key (via Claude Code)</option>
               <option value="codex">ChatGPT subscription — no API key (via Codex CLI)</option>
+              <option value="antigravity">Gemini subscription — no API key (via Antigravity CLI)</option>
               <option value="openrouter">OpenRouter (all models, one key)</option>
               <option value="tokenrouter">TokenRouter (all models, one key)</option>
               <option value="groq">Groq (free tier — Llama, Gemma, Mixtral)</option>
@@ -149,7 +151,7 @@ export default function CloudProviderSection() {
                     customLLM: { ...localSettings.customLLM!, apiUrl: e.target.value }
                   })
                 }
-                placeholder={`${isClaudeCode ? 'Claude Code' : 'Codex CLI'} path (optional — leave blank to find it automatically)`}
+                placeholder={`${isClaudeCode ? 'Claude Code' : selectedProvider === 'antigravity' ? 'Antigravity CLI (agy)' : 'Codex CLI'} path (optional — leave blank to find it automatically)`}
               />
             ) : (
               <input
@@ -194,13 +196,21 @@ export default function CloudProviderSection() {
             </button>
           </div>
 
-          {isSubscriptionCli && !isClaudeCode && (
+          {selectedProvider === 'codex' && (
             <small className="setting-hint">
               Runs on your own ChatGPT Plus/Pro subscription through the Codex CLI — no API key, no per-token billing.
               Requires the Codex CLI installed (<code>npm install -g @openai/codex</code>) and signed in with
               <code> codex login</code> on this machine. Replies count against your ChatGPT plan's usage limits.
               Chat only: Codex runs without HomeBot's tools, because its streaming output is known to corrupt once
               MCP servers are active. Leave the path blank unless Codex isn't on your PATH.
+            </small>
+          )}
+
+          {selectedProvider === 'antigravity' && (
+            <small className="setting-hint">
+              Runs on your own Google AI Pro/Ultra subscription through the Antigravity CLI (<code>agy</code>) — no API key, no per-token billing.
+              Requires Antigravity CLI installed and signed in with <code>agy</code> on this machine. Replies count against your Google AI plan's usage limits.
+              Antigravity's built-in tools are locked in strict mode so nothing runs behind HomeBot's back. Leave the path blank unless <code>agy</code> isn't on your PATH.
             </small>
           )}
 

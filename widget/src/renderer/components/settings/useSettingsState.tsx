@@ -780,12 +780,12 @@ export function useSettingsState({ settings, onSave, onClose }: UseSettingsState
   };
 
   const selectedProvider = localSettings.customLLM?.provider || 'openai';
-  const curatedProviders = ['openai', 'anthropic', 'claude-code', 'codex', 'moonshot', 'groq', 'deepseek', 'google-ai-studio', 'google-gemini', 'huggingface', 'cerebras', 'sambanova', 'together'];
+  const curatedProviders = ['openai', 'anthropic', 'claude-code', 'codex', 'antigravity', 'moonshot', 'groq', 'deepseek', 'google-ai-studio', 'google-gemini', 'huggingface', 'cerebras', 'sambanova', 'together'];
   const isCuratedProvider = curatedProviders.includes(selectedProvider);
-  // Claude Code and Codex both run locally against the user's own subscription
-  // (Claude Max / ChatGPT) — no key, no endpoint.
+  // Claude Code, Codex, and Antigravity all run locally against the user's own
+  // subscription (Claude Max / ChatGPT / Google AI Pro or Ultra) — no key, no endpoint.
   const isClaudeCode = selectedProvider === 'claude-code';
-  const isSubscriptionCli = isClaudeCode || selectedProvider === 'codex';
+  const isSubscriptionCli = isClaudeCode || selectedProvider === 'codex' || selectedProvider === 'antigravity';
   const providerRequiresApiKey = selectedProvider !== 'custom' && !isSubscriptionCli;
   const hasApiKey = Boolean(localSettings.customLLM?.apiKey?.trim());
   const isConnected = availableModels.length > 0;
@@ -930,8 +930,8 @@ export function useSettingsState({ settings, onSave, onClose }: UseSettingsState
     const defaultUrl = getDefaultApiUrl(provider);
     let apiUrl = defaultUrl || localSettings.customLLM?.apiUrl?.trim() || '';
 
-    // Validate we have what we need (Claude Code is a local CLI — no URL to enter)
-    if (!apiUrl && provider !== 'claude-code' && provider !== 'codex') {
+    // Validate we have what we need (CLI subscription providers have no URL to enter)
+    if (!apiUrl && provider !== 'claude-code' && provider !== 'codex' && provider !== 'antigravity') {
       setModelFetchError('Enter your API URL');
       return;
     }

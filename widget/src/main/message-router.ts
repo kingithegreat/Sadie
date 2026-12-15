@@ -5,7 +5,7 @@ import { looksLikeToolJson, extractToolCallsFromText, extractProseToolCalls } fr
 import axios from 'axios';
 import { debug as logDebug, error as logError } from '../shared/logger';
 import streamFromHomeBotProxy from './stream-proxy-client';
-import { HomeBotRequest, HomeBotRequestWithImages, ImageAttachment, DocumentAttachment } from '../shared/types';
+import { HomeBotRequest, HomeBotRequestWithImages, ImageAttachment, DocumentAttachment, CustomLLMConfig } from '../shared/types';
 import { workspaceStreamHandler, currentWorkspace, releaseWorkspaceStream, validateWorkspaceRoot } from './workspace-context';
 import { readWorkspaceTranscript, workspaceTranscriptModelMessages } from './workspace-conversation-store';
 import { IPC_SEND_MESSAGE, HOMEBOT_WEBHOOK_PATH, DEFAULT_OLLAMA_URL } from '../shared/constants';
@@ -52,7 +52,8 @@ import { shouldUseMoA, runMoAPipeline } from './moa';
 import { looksMultiStep, buildAgenticSystemPrompt, formatStepProgress } from './agentic-loop';
 import { shouldOfferBriefing, markBriefingDelivered, generateBriefing } from './morning-briefing';
 import { shouldOfferToolsForMessage } from '../shared/model-advisor';
-import { resolveCloudLLM } from '../shared/cloud-llm';
+import { resolveCloudLLM, apiKeyForProvider } from '../shared/cloud-llm';
+import { buildProviderFailoverChain, isRetryableProviderError } from '../shared/llm-failover';
 
 const E2E = isE2E;
 const PACKAGED = isPackagedBuild;
@@ -1212,9 +1213,11 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
     return { calls: [{ name: 'email_list', arguments: { limit } }] };
   }
 
-  // SEARCH intents (local file search)
-  if (/\b(find|search\s+(?:for)?|look\s+(?:for)?|locate|where\s+is)\b.{0,30}\b(file|folder|document|pdf|docx?|spreadsheet|image|photo|video|mp3|zip)\b/i.test(m) ||
-      /\b(find|search|locate)\b.{0,20}\b(on\s+(?:my\s+)?(?:computer|pc|disk|drive|machine))\b/i.test(m)) {
+  // SEARCH intents (local file search — never hijack Google Drive / Docs queries)
+  const isGoogleDriveQuery = /\b(google\s*drive|g-?drive|google\s*docs?|google\s*sheets?|google\s*slides?|my\s*drive)\b/i.test(m);
+  if (!isGoogleDriveQuery && (
+      /\b(find|search\s+(?:for)?|look\s+(?:for)?|locate|where\s+is)\b.{0,30}\b(file|folder|document|pdf|docx?|spreadsheet|image|photo|video|mp3|zip)\b/i.test(m) ||
+      /\b(find|search|locate)\b.{0,20}\b(on\s+(?:my\s+)?(?:computer|pc|disk|drive|machine))\b/i.test(m))) {
     const queryMatch =
       userMessage.match(/(?:find|search\s+for?|locate)\s+["']?(.+?)["']?\s*(?:on\s+my|in\s+my|file|$)/i) ||
       userMessage.match(/(?:where\s+is|find)\s+["']?(.+?)["']?/i);
@@ -1222,12 +1225,9 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
     if (query) return { calls: [{ name: 'find_files', arguments: { query, limit: 30 } }] };
   }
 
-  // PLANNING intents
-  if (/\b(make\s+a\s+plan|create\s+a\s+plan|help\s+me\s+plan|plan\s+(?:out|for|to)|what\s+steps|how\s+(?:do|should)\s+(?:i|we)\s+(do|accomplish|achieve|complete|start))\b/i.test(m)) {
-    const goalMatch = userMessage.match(/\b(?:plan|plans?)?\s*(?:for|to|how\s+to)?\s*(.{5,})/i);
-    const goal = goalMatch ? goalMatch[1].trim().replace(/\?$/, '') : userMessage;
-    return { calls: [{ name: 'plan_task', arguments: { goal, steps: [] } }] };
-  }
+  // PLANNING intents — let the LLM converse and generate actual steps (never
+  // fast-path plan_task with an empty `steps: []`, which always fails validation
+  // and hijacks guided builders like Media Studio "Plan & Create in Chat").
   if (/\b(show|list|get|view)\b.{0,20}\bplans?\b/i.test(m) ||
       /\bwhat\s+plans?\s+do\s+i\s+have\b/i.test(m)) {
     return { calls: [{ name: 'get_plans', arguments: { limit: 5 } }] };
@@ -1241,6 +1241,13 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
     return { calls: [{ name: 'show_notification', arguments: { title: 'HomeBot', body } }] };
   }
 
+  // Never hijack content-creation prompts ("make a short video about AI news",
+  // "write a YouTube script on today's headlines") into a raw get_news dump —
+  // those need the LLM + Media Studio tools so HomeBot can fetch news AND build the media.
+  const isMediaCreationRequest =
+    /\b(make|create|build|generate|produce|render|write|film|edit|turn)\b.{0,40}\b(vid(?:eo|ie|io)?s?|shorts?|clips?|reels?|youtube|episodes?|movies?|scripts?|songs?|tracks?|podcasts?|thumbnails?)\b/i.test(m) ||
+    /\b(vid(?:eo|ie|io)?s?|shorts?|reels?|youtube|episode|podcast)\b.{0,30}\b(about|on|for|covering)\b/i.test(m);
+
   // ── Topic-flavoured NEWS guard ──────────────────────────────────────────
   // Topic words ("latest in AI", "what's new in artificial intelligence")
   // route to get_news with a tech source (handled in the NEWS block below) —
@@ -1251,14 +1258,16 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
   // no tools — exactly the session that produced BBC headlines for an AI
   // question. This catches the topic-first phrasing and points it at the
   // same get_news call the NEWS block would have made.
-  if (/\b(ai|artificial\s+intelligence|machine\s+learning|llm|chatgpt|openai|anthropic|gemini|gpt|Muse)\b/i.test(m) &&
+  if (!isMediaCreationRequest &&
+      /\b(ai|artificial\s+intelligence|machine\s+learning|llm|chatgpt|openai|anthropic|gemini|gpt|Muse)\b/i.test(m) &&
       /\b(latest|new|update|updates|trending|developments|breakthrough)\b/i.test(m) &&
       !isConversational) {
     return { calls: [{ name: 'get_news', arguments: { source: 'techcrunch', limit: 15, topic_filter: 'AI', _originalQuery: userMessage } }] };
   }
 
   // NEWS intents
-  if (/\b(news|headlines|top\s*stories?|latest\s*news|what'?s\s+happening|what'?s\s+new)\b/i.test(m) &&
+  if (!isMediaCreationRequest &&
+      /\b(news|headlines|top\s*stories?|latest\s*news|what'?s\s+happening|what'?s\s+new)\b/i.test(m) &&
       !/\b(document|doc|file|pdf)\b/i.test(m)) {
     const sourceKeywords: [RegExp, string][] = [
       [/\btechcrunch\b/i, 'techcrunch'],
@@ -1401,10 +1410,11 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
     if (code) return { calls: [{ name: 'run_code', arguments: { language: lang, code } }] };
   }
 
-  // IMAGE GENERATION intents
-  if (/\b(draw|generate|create|make|paint|sketch|render|design)\b.{0,30}\b(image|picture|photo|illustration|art|portrait|wallpaper|logo|icon|scene)\b/i.test(m) ||
+  // IMAGE GENERATION intents (don't hijack Media Studio video/episode requests)
+  if (!/\b(media\s*studio|video|videos|episode|storyboard|movie)\b/i.test(m) && (
+      /\b(draw|generate|create|make|paint|sketch|render|design)\b.{0,30}\b(image|picture|photo|illustration|art|portrait|wallpaper|logo|icon|scene)\b/i.test(m) ||
       /\b(image|picture|photo|illustration)\b.{0,20}\b(of|showing|with|featuring)\b/i.test(m) ||
-      /^(draw|paint|sketch|generate\s+(?:an?\s+)?image\s+of)\s+/i.test(m)) {
+      /^(draw|paint|sketch|generate\s+(?:an?\s+)?image\s+of)\s+/i.test(m))) {
     const prompt = userMessage
       .replace(/^(draw|generate|create|make|paint|sketch|render|design)\s*(me\s*)?(an?\s*|a\s+)?/i, '')
       .trim();
@@ -1442,13 +1452,13 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
     return { calls: [{ name: 'web_search', arguments: { query: q, maxResults: 5, fetchTopResult: true } }] };
   }
 
-  // WEB SEARCH intents — be careful not to match "what is this document" etc.
-  if (/\b(search for|look up|tell me about|google)\b/i.test(m)) {
+  // WEB SEARCH intents — be careful not to match "what is this document" or Google Drive/Docs queries.
+  if (!isGoogleDriveQuery && /\b(search for|look up|tell me about|google)\b/i.test(m)) {
     const q = userMessage.trim();
     return { calls: [{ name: 'web_search', arguments: { query: q, maxResults: 5, fetchTopResult: true } }] };
   }
-  // "who is X" / "what is X" — only match if no document/file words nearby
-  if (/\b(who is|what is|find)\b/i.test(m) &&
+  // "who is X" / "what is X" — only match if no document/file/Drive words nearby
+  if (!isGoogleDriveQuery && /\b(who is|what is|find)\b/i.test(m) &&
       !/\b(this|document|doc|file|pdf|cv|resume|report|letter)\b/i.test(m)) {
     const q = userMessage.trim();
     return { calls: [{ name: 'web_search', arguments: { query: q, maxResults: 5, fetchTopResult: true } }] };
@@ -1849,7 +1859,10 @@ export function detectToolCategories(message: string): string[] {
 
   if (/\b(weather|temperature|forecast|rain|snow|wind|humidity)\b/.test(m)) cats.add('web');
   if (/\b(file|folder|directory|create|write|read|delete|move|copy|rename|save|open|desktop|documents|downloads)\b/.test(m)) cats.add('filesystem');
-  if (/\b(search|google|look\s*up|web|browse|url|http|news|headline)\b/.test(m)) cats.add('web');
+  if (/\b(search|look\s*up|web|browse|url|http|news|headline)\b/.test(m)
+    || (/\bgoogle\b/.test(m) && !/\bgoogle\s*(drive|docs?|sheets?|slides?)\b/.test(m))) {
+    cats.add('web');
+  }
   // "Search my project for all TODO comments" — "search" alone routes to
   // 'web', and nothing else in the sentence says files, so the turn went out
   // offering web tools for what is really a grep over local code. A named
@@ -1868,7 +1881,11 @@ export function detectToolCategories(message: string): string[] {
   // on a local model the request routed to 'communication' (from "email") and
   // the automation tool was never offered. It worked only if the user happened
   // to say "schedule".
-  if (/\b(automat(e|ion|ions|ed)|workflow|recurring|every (morning|day|hour|week)|daily|routine)\b/.test(m)) cats.add('utility');
+  if (/\b(automat(e|ion|ions|ed)|workflow|workflows|n8n|recurring|every (morning|day|hour|week)|daily|routine)\b/.test(m)
+    || /automation\s*center/.test(m)) {
+    cats.add('utility');
+    cats.add('system');
+  }
   // Media Studio — the video pipeline. Kept as its own category rather than
   // folded into 'utility', which is already overloaded enough that 20+ tools
   // contend for four slots.
@@ -1876,9 +1893,11 @@ export function detectToolCategories(message: string): string[] {
   // every mention of social media. Naming the panel is the most direct way a
   // user can ask for it, and it routed to 'web' — on the word "research" —
   // which offered no media tool at all.
-  if (/\b(video|videos|youtube|shorts?|script|scripts|channel|episode|thumbnail|narration|captions?|voice-?over|render|publish|upload|story-?boards?|animatics?|shots?|scenes?|framing)\b/.test(m)
+  if (/\b(vid(?:eo|ie|io)s?|movie|movies|youtube|shorts?|reels?|tiktok|script|scripts|channel|episode|thumbnail|narration|captions?|voice-?over|render|publish|upload|story-?boards?|animatics?|shots?|scenes?|framing|podcast)\b/.test(m)
     || /media\s*studio/.test(m)
-    || /story\s*board/.test(m)) cats.add('media');
+    || /story\s*board/.test(m)) {
+    cats.add('media');
+  }
   if (/\b(process|task\s*manager|kill|cpu|ram|memory\s*usage)\b/.test(m)) cats.add('system');
   // Arithmetic produced NO category at all, so a turn asking one went out with
   // no tools and the model did the sum in its head — which is exactly where a
@@ -1903,6 +1922,22 @@ export function detectToolCategories(message: string): string[] {
   // Plurals matter: "show me my deals" is the natural phrasing and \bdeal\b
   // does not match it — caught by the tests, not by reading the regex.
   if (/\b(crm|compan(y|ies)|contacts?|deals?|pipelines?|leads?|clients?|customers?|prospects?|invoices?)\b/.test(m)) cats.add('crm');
+  if (/\b(google\s*drive|g-?drive|my\s*drive|in\s*drive|from\s*drive|on\s*drive|check\s+(?:my\s+)?drive|google\s*docs?|google\s*sheets?|google\s*slides?)\b/.test(m)
+    || (/\bdrive\b/.test(m) && /\b(check|search|find|list|read|open|folder|file|doc|docs|sheet|script|episode|notes?)\b/.test(m))) {
+    cats.add('gdrive');
+  }
+  if (/\b(music|song|songs|beat|beats|soundtrack|bgm|background\s+music|jingle|melody|lofi|lo-fi|synthwave|instrumental|compose|theme\s+song|theme\s+music|backing\s+track|radio|station|broadcast|streetlight)\b/.test(m)) {
+    cats.add('music');
+  }
+  if (/\b(clip|clips|viral|highlight|highlights|repurpose|remix|trending\s+channel|short\s*form|yt-?dlp|batch\s+shorts)\b/.test(m)) {
+    cats.add('clips');
+  }
+  if (/\b(thumbnail|youtube\s+package|chapters)\b/.test(m)) {
+    cats.add('media');
+  }
+  if (/\b(hardware|gpu|vram|specs|nvenc|cpu\s+usage|optimize\s+settings|failover|fallback|backup\s+ai|ai\s+providers?)\b/.test(m)) {
+    cats.add('system');
+  }
   if (/\b(document|pdf|docx?|summarize|parse|rag|index)\b/.test(m)) cats.add('document');
   if (/\b(image|picture|photo|draw|generate|paint|vision|screenshot|describe)\b/.test(m)) cats.add('vision');
   // "screenshot" is the most specific word a user can type for the screenshot
@@ -1935,6 +1970,20 @@ export function detectToolCategories(message: string): string[] {
 
   // When nothing matched or too many categories, return empty so the caller
   // falls back to the core tool set instead of sending all 80+ tools.
+  // Exception: explicit Google Drive requests often combine verbs like "read",
+  // "script", or "doc" that trigger 4+ categories; preserve gdrive (and media/system if present).
+  if (cats.size > 3 && cats.has('gdrive')) {
+    const prioritised = ['gdrive'];
+    if (cats.has('media')) prioritised.push('media');
+    if (cats.has('filesystem')) prioritised.push('filesystem');
+    return prioritised;
+  }
+  if (cats.size > 3 && cats.has('music')) {
+    const prioritised = ['music'];
+    if (cats.has('media')) prioritised.push('media');
+    if (cats.has('filesystem')) prioritised.push('filesystem');
+    return prioritised;
+  }
   if (cats.size === 0 || cats.size > 3) return [];
   return Array.from(cats);
 }
@@ -2196,14 +2245,28 @@ export async function streamFromLLM(
   const settings = await getSettings();
   const hasDocuments = options?.hasDocuments ?? false;
   const skipToolsForGreeting = isSimpleGreeting(message);
-  const intentCategories = detectToolCategories(message);
+  const recentHistory = getHistory(conversationId).slice(-6);
+  const intentCategorySet = new Set(detectToolCategories(message));
+  // Multi-turn guided builders: when the last few turns were planning an
+  // automation or Media Studio project, a short confirmation like "yes, deploy it"
+  // or "looks good, make it" carries none of those keywords — keep the builder
+  // tools available so the user can actually deploy straight from chat.
+  const recentBuilderText = recentHistory.slice(-4).map(m => m.content || '').join('\n');
+  if (/\b(automat(e|ion|ions)|workflow|n8n|automation\s*center)\b/i.test(recentBuilderText)) {
+    intentCategorySet.add('utility');
+    intentCategorySet.add('system');
+  }
+  if (/\b(media\s*studio|story-?board|video\s*(idea|project|job|script)|short\s*video|movie)\b/i.test(recentBuilderText)) {
+    intentCategorySet.add('media');
+    intentCategorySet.add('system');
+  }
+  const intentCategories = Array.from(intentCategorySet);
   // Did a link appear recently? "Summarise that" carries no URL of its own, and
   // judging each message in isolation is what made a follow-up impossible —
   // the link was one turn back, so the model was handed no tools and had to
   // improvise. Only the last few turns: a URL from twenty messages ago is not
   // what "that page" means.
-  const contextHasUrl = getHistory(conversationId)
-    .slice(-6)
+  const contextHasUrl = recentHistory
     .some(m => /\bhttps?:\/\/\S+/i.test(m.content || ''));
   const shouldOfferTools = currentWorkspace()?.mode !== 'inline-draft' && !skipToolsForGreeting
     // The phrase gate alone missed whole categories — "make me a short video"
@@ -2340,22 +2403,67 @@ export async function streamFromLLM(
         }
       } catch { /* RAG search non-critical */ }
 
-      // Get tool definitions for providers that support function calling
-      // anthropic is now included following the Anthropic tool calling implementation
-      const providerSupportsTools = customConfig.provider === 'openai'
-        || customConfig.provider === 'anthropic'
-        || customConfig.provider === 'openrouter'
-        || customConfig.provider === 'cerebras'
-        || customConfig.provider === 'groq'
-        || customConfig.provider === 'deepseek'
-        || customConfig.provider === 'together'
-        || customConfig.provider === 'huggingface'
-        || customConfig.provider === 'sambanova'
-        || customConfig.provider === 'google-ai-studio'
-        || customConfig.provider === 'custom';
-      const toolDefs = providerSupportsTools && shouldOfferTools
-        ? getFocusedToolDefinitions({ excludeDocumentTools: !hasDocuments, categories: intentCategories })
-        : undefined;
+      const supportsToolsForProvider = (provider: string): boolean => (
+        provider === 'openai'
+        || provider === 'anthropic'
+        || provider === 'antigravity'
+        || provider === 'openrouter'
+        || provider === 'cerebras'
+        || provider === 'groq'
+        || provider === 'deepseek'
+        || provider === 'together'
+        || provider === 'huggingface'
+        || provider === 'sambanova'
+        || provider === 'google-ai-studio'
+        || provider === 'custom'
+      );
+
+      // Build secondary cloud backup configs from the failover chain so retryable
+      // outages (429 / 5xx / timeout) automatically hop to another configured cloud
+      // provider before surfacing an error or falling back to local Ollama.
+      const canonicalCloudProvider = (p: string): string => {
+        const lower = (p || '').trim().toLowerCase();
+        return (lower === 'gemini' || lower === 'google-gemini' || lower === 'google-ai-studio')
+          ? 'google-ai-studio'
+          : lower;
+      };
+      const primaryCanonical = canonicalCloudProvider(customConfig.provider);
+      const legacyBackupKeyMap: Record<string, string> = {
+        'google-ai-studio': 'geminiApiKey',
+        openrouter: 'openrouterApiKey',
+        openai: 'openaiApiKey',
+        anthropic: 'anthropicApiKey',
+        groq: 'groqApiKey',
+        deepseek: 'deepseekApiKey',
+        moonshot: 'moonshotApiKey',
+      };
+      const backupCloudQueue: Array<{ label: string; config: CustomLLMConfig }> = [];
+      const seenBackupProviders = new Set<string>([primaryCanonical]);
+      for (const target of buildProviderFailoverChain(settings as unknown as Record<string, unknown>)) {
+        if (target.kind !== 'custom-cloud') continue;
+        const canon = canonicalCloudProvider(target.provider);
+        if (seenBackupProviders.has(canon)) continue;
+        const legacyField = legacyBackupKeyMap[canon];
+        const hydratedKey = apiKeyForProvider(settings as any, target.provider)
+          || (legacyField && typeof (settings as any)?.[legacyField] === 'string'
+            ? String((settings as any)[legacyField]).trim()
+            : '');
+        const apiUrl = PROVIDER_API_URLS[target.provider] || PROVIDER_API_URLS[canon] || '';
+        if (!hydratedKey || !apiUrl) continue;
+        seenBackupProviders.add(canon);
+        backupCloudQueue.push({
+          label: target.label,
+          config: {
+            enabled: true,
+            name: target.label,
+            provider: target.provider as CustomLLMConfig['provider'],
+            apiUrl,
+            apiKey: hydratedKey,
+            model: target.model,
+          },
+        });
+      }
+
       let cloudSettled = false;
       let cloudHadOutput = false;
       let fallbackCancel: (() => void) | undefined;
@@ -2364,58 +2472,86 @@ export async function streamFromLLM(
       const cloudChunk = (text: string) => {
         if (!cloudSettled && !controller.signal.aborted) { cloudHadOutput ||= !!text; onChunk(text); }
       };
+      const cloudStatusNotice = (text: string) => {
+        if (!cloudSettled && !controller.signal.aborted) { onChunk(text); }
+      };
       const cloudToolCall = (name: string, args: any) => {
         if (!cloudSettled && !controller.signal.aborted) { cloudHadOutput = true; onToolCall(name, args); }
       };
       const cloudToolResult = (result: any) => { if (!cloudSettled && !controller.signal.aborted) onToolResult(result); };
-      
-      // Wrap onError: surface hard cloud-side failures instead of masking them
-      // behind a local Ollama reply. Only unreachable/transient failures fall back.
-      const cloudOnError = (err: any) => {
-        if (controller.signal.aborted || cloudSettled) return;
-        const errMsg = typeof err === 'string' ? err : err?.message || String(err);
-        const cloudTarget = describeCloudTarget(customConfig);
-        if (cloudHadOutput || shouldSurfaceCloudErrorWithoutFallback(errMsg)) {
-          const surfacedError = new Error(`Cloud API error (${cloudTarget}): ${errMsg}`);
-          console.warn(`[HomeBot] ${surfacedError.message} — not falling back to local Ollama`);
-          cloudError(surfacedError);
-          return;
-        }
 
-        console.warn(`[HomeBot] Cloud LLM unavailable (${cloudTarget}): ${errMsg} — falling back to local Ollama`);
-        cloudChunk(`\n⚠️ Cloud API unavailable (${cloudTarget}): ${errMsg}\nFalling back to local model...\n\n`);
-        // Fall through to Ollama — forward onMeta so the model badge reports
-        // the local model that actually answered, not the cloud model that failed.
-        streamFromOllamaWithTools(message, images, conversationId, cloudChunk, cloudToolCall, cloudToolResult, cloudEnd, cloudError, requestConfirmation, requestPermission, options, onMeta)
-          .then(handle => { if (controller.signal.aborted) handle.cancel(); else fallbackCancel = handle.cancel; })
-          .catch((ollamaErr: any) => { if (!controller.signal.aborted) cloudError(ollamaErr); });
+      const startCloudAttempt = (attemptConfig: CustomLLMConfig): void => {
+        const providerSupportsTools = supportsToolsForProvider(attemptConfig.provider);
+        const toolDefs = providerSupportsTools && shouldOfferTools
+          ? getFocusedToolDefinitions({ excludeDocumentTools: !hasDocuments, categories: intentCategories })
+          : undefined;
+
+        // Wrap onError: on retryable pre-output failures (429 / 5xx / timeout),
+        // hop to the next configured backup cloud provider first. Only once all
+        // configured cloud providers are exhausted do we surface hard cloud errors
+        // or fall back to local Ollama.
+        const cloudOnError = (err: any) => {
+          if (controller.signal.aborted || cloudSettled) return;
+          const errMsg = typeof err === 'string' ? err : err?.message || String(err);
+          const cloudTarget = describeCloudTarget(attemptConfig);
+
+          if (!cloudHadOutput && backupCloudQueue.length > 0 && isRetryableProviderError(err)) {
+            const nextBackup = backupCloudQueue.shift()!;
+            console.warn(
+              `[HomeBot] Cloud failover: ${cloudTarget} failed (${errMsg}) — hopping to ${nextBackup.label}`,
+            );
+            onMeta?.({ model: nextBackup.config.model || activeModel });
+            cloudStatusNotice(
+              `\n⚡ ${cloudTarget} unavailable (${errMsg}) — switching to backup cloud: ${nextBackup.label}...\n\n`,
+            );
+            startCloudAttempt(nextBackup.config);
+            return;
+          }
+
+          if (cloudHadOutput || shouldSurfaceCloudErrorWithoutFallback(errMsg)) {
+            const surfacedError = new Error(`Cloud API error (${cloudTarget}): ${errMsg}`);
+            console.warn(`[HomeBot] ${surfacedError.message} — not falling back to local Ollama`);
+            cloudError(surfacedError);
+            return;
+          }
+
+          console.warn(`[HomeBot] Cloud LLM unavailable (${cloudTarget}): ${errMsg} — falling back to local Ollama`);
+          cloudChunk(`\n⚠️ Cloud API unavailable (${cloudTarget}): ${errMsg}\nFalling back to local model...\n\n`);
+          // Fall through to Ollama — forward onMeta so the model badge reports
+          // the local model that actually answered, not the cloud model that failed.
+          streamFromOllamaWithTools(message, images, conversationId, cloudChunk, cloudToolCall, cloudToolResult, cloudEnd, cloudError, requestConfirmation, requestPermission, options, onMeta)
+            .then(handle => { if (controller.signal.aborted) handle.cancel(); else fallbackCancel = handle.cancel; })
+            .catch((ollamaErr: any) => { if (!controller.signal.aborted) cloudError(ollamaErr); });
+        };
+
+        const toolRoundTrip = createCustomToolRoundTrip({
+          message, history: history.map(m => ({ role: m.role as any, content: m.content })),
+          apiConfig: attemptConfig,
+          systemPrompt: cloudSystemPrompt + '\n\nSummarize any tool results clearly for the user. Present key information naturally.',
+          context: { executionId: `custom-llm-tool-${Date.now()}`, requestConfirmation, requestPermission: requestPermission as any } as ToolContext,
+          signal: controller.signal, onChunk: cloudChunk, onToolCall: cloudToolCall,
+          onToolResult: cloudToolResult, onEnd: cloudEnd, onError: cloudError, onInitialError: cloudOnError, requestPermission,
+        });
+        void Promise.resolve(streamFromCustomLLM(
+          message,
+          history.map(m => ({ role: m.role as any, content: m.content })),
+          attemptConfig,
+          cloudSystemPrompt,
+          toolRoundTrip.onChunk,
+          toolRoundTrip.onEnd,
+          toolRoundTrip.onError,
+          controller.signal,
+          toolDefs,
+          inlineDraft && providerSupportsTools
+            // Inline drafts never run tools. Surface the refusal directly (no
+            // local fallback) and stop the stream so no further output lands.
+            ? () => { cloudError(new Error(INLINE_DRAFT_TOOL_ERROR)); controller.abort(); }
+            : toolDefs?.length ? toolRoundTrip.onToolCall : undefined,
+          cloudImageData,
+        )).catch(toolRoundTrip.onError);
       };
 
-      const toolRoundTrip = createCustomToolRoundTrip({
-        message, history: history.map(m => ({ role: m.role as any, content: m.content })),
-        apiConfig: customConfig,
-        systemPrompt: cloudSystemPrompt + '\n\nSummarize any tool results clearly for the user. Present key information naturally.',
-        context: { executionId: `custom-llm-tool-${Date.now()}`, requestConfirmation, requestPermission: requestPermission as any } as ToolContext,
-        signal: controller.signal, onChunk: cloudChunk, onToolCall: cloudToolCall,
-        onToolResult: cloudToolResult, onEnd: cloudEnd, onError: cloudError, onInitialError: cloudOnError, requestPermission,
-      });
-      void Promise.resolve(streamFromCustomLLM(
-        message,
-        history.map(m => ({ role: m.role as any, content: m.content })),
-        customConfig,
-        cloudSystemPrompt,
-        toolRoundTrip.onChunk,
-        toolRoundTrip.onEnd,
-        toolRoundTrip.onError,
-        controller.signal,
-        toolDefs,
-        inlineDraft && providerSupportsTools
-          // Inline drafts never run tools. Surface the refusal directly (no
-          // local fallback) and stop the stream so no further output lands.
-          ? () => { cloudError(new Error(INLINE_DRAFT_TOOL_ERROR)); controller.abort(); }
-          : toolDefs?.length ? toolRoundTrip.onToolCall : undefined,
-        cloudImageData,
-      )).catch(toolRoundTrip.onError);
+      startCloudAttempt(customConfig);
 
       return {
         cancel: () => { controller.abort(); fallbackCancel?.(); cloudEnd(); }

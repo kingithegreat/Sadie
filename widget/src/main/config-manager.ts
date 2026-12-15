@@ -10,6 +10,56 @@ const SECRET_KEYS: (keyof Settings)[] = [
   'tavilyApiKey', 'serperApiKey', 'anthropicApiKey', 'openaiApiKey', 'geminiApiKey', 'moonshotApiKey', 'codeApiKey', 'stableHordeApiKey', 'calendarIcsUrl', 'n8nApiKey'
 ];
 
+const MASKED_SECRET_PREFIX = '••••••••';
+
+/** Mask a plaintext secret for renderer display without exposing credentials across IPC. */
+export function maskSecretValue(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith(MASKED_SECRET_PREFIX)) return trimmed;
+  return trimmed.length >= 8
+    ? `${MASKED_SECRET_PREFIX}${trimmed.slice(-4)}`
+    : MASKED_SECRET_PREFIX;
+}
+
+/** True when a value is a renderer-masked placeholder rather than a freshly typed secret. */
+export function isMaskedSecret(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith(MASKED_SECRET_PREFIX);
+}
+
+/**
+ * Return a copy of `settings` safe to send across IPC to the renderer process.
+ * Every stored API key/secret is replaced with a masked indicator (`••••••••1234`)
+ * so renderer state & DevTools never hold live plaintext credentials while UI
+ * indicators (`hasKey`, last-4 hint) continue working seamlessly.
+ */
+export function redactSettingsForRenderer(settings: Settings): Settings {
+  const redacted: Settings = { ...settings };
+  delete (redacted as any)._integrationSecrets;
+  for (const key of SECRET_KEYS) {
+    const val = (redacted as any)[key];
+    if (typeof val === 'string' && val.trim().length > 0) {
+      (redacted as any)[key] = maskSecretValue(val);
+    }
+  }
+  if (settings.providerApiKeys && typeof settings.providerApiKeys === 'object') {
+    const maskedMap: Record<string, string> = {};
+    for (const [provider, val] of Object.entries(settings.providerApiKeys)) {
+      if (typeof val === 'string' && val.trim().length > 0) {
+        maskedMap[provider] = maskSecretValue(val);
+      }
+    }
+    redacted.providerApiKeys = maskedMap;
+  }
+  if (settings.customLLM) {
+    redacted.customLLM = { ...settings.customLLM };
+    if (typeof redacted.customLLM.apiKey === 'string' && redacted.customLLM.apiKey.trim().length > 0) {
+      redacted.customLLM.apiKey = maskSecretValue(redacted.customLLM.apiKey);
+    }
+  }
+  return redacted;
+}
+
 /** Backups are portable JSON; never copy runtime credentials into them. */
 export function settingsWithoutCredentials(settings: Settings): Settings {
   const exported = { ...settings } as Settings & { _integrationSecrets?: unknown };
@@ -715,11 +765,16 @@ export function saveSettings(settings: Settings): void {
     // observed live as a vanished geminiApiKey. Rule: a save that OMITS a
     // secret means "unchanged", and only an explicit empty string clears it.
     for (const key of SECRET_KEYS) {
-      if ((toSave as any)[key] === undefined && (previous as any)[key]) {
+      const incomingVal = (toSave as any)[key];
+      if ((incomingVal === undefined || isMaskedSecret(incomingVal)) && (previous as any)[key]) {
         (toSave as any)[key] = (previous as any)[key];
       }
     }
-    if (toSave.customLLM && (toSave.customLLM as any).apiKey === undefined && previous.customLLM?.apiKey) {
+    if (
+      toSave.customLLM &&
+      ((toSave.customLLM as any).apiKey === undefined || isMaskedSecret((toSave.customLLM as any).apiKey)) &&
+      previous.customLLM?.apiKey
+    ) {
       (toSave.customLLM as any).apiKey = previous.customLLM.apiKey;
     }
     if (toSave.telemetryEnabled && !toSave.telemetryConsentTimestamp) {
@@ -761,7 +816,11 @@ export function saveSettings(settings: Settings): void {
         for (const [provider, value] of Object.entries(incoming)) {
           if (typeof value !== 'string') continue;
           if (value === '') delete mergedKeys[provider];
-          else mergedKeys[provider] = value;
+          else if (isMaskedSecret(value)) {
+            if (previousMap[provider]) mergedKeys[provider] = previousMap[provider];
+          } else {
+            mergedKeys[provider] = value;
+          }
         }
       }
       const encrypted: Record<string, string> = {};
@@ -858,7 +917,10 @@ export function saveIntegrationSecret(id: string, value: string | undefined): vo
     if (Object.keys(secrets).length) config._integrationSecrets = secrets;
     else delete config._integrationSecrets;
     ensureConfigDirectory();
-    writeFileSync(getSettingsPath(), JSON.stringify(config, null, 2), 'utf8');
+    const targetPath = getSettingsPath();
+    const tmpPath = `${targetPath}.${process.pid}.${Date.now()}.tmp`;
+    writeFileSync(tmpPath, JSON.stringify(config, null, 2), 'utf8');
+    renameSync(tmpPath, targetPath);
     invalidateSettingsCache();
   } catch { throw new Error('HomeBot could not save the connection securely on this PC.'); }
 }

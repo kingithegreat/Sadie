@@ -42,6 +42,19 @@ export const CODEX_MODELS: CustomModelInfo[] = [
 ];
 
 /**
+ * Gemini models reachable through a local Antigravity CLI (`agy`) signed in to
+ * the user's Google AI Pro / Ultra subscription (no API key).
+ */
+export const ANTIGRAVITY_MODELS: CustomModelInfo[] = [
+  { id: 'gemini-4-neon-high', name: 'Gemini 4 Neon (High)', description: 'Recommended flagship Gemini — strong reasoning & coding', provider: 'antigravity', costHint: 'Included in your Google AI plan' },
+  { id: 'gemini-4-neon-xhigh', name: 'Gemini 4 Neon (XHigh)', description: 'Deepest reasoning for complex tasks', provider: 'antigravity', costHint: 'Included in your Google AI plan' },
+  { id: 'gemini-4-neon-medium', name: 'Gemini 4 Neon (Medium)', description: 'Balanced speed and intelligence', provider: 'antigravity', costHint: 'Included in your Google AI plan' },
+  { id: 'gemini-4-carbon-high', name: 'Gemini 4 Carbon (High)', description: 'Fast, capable Gemini', provider: 'antigravity', costHint: 'Included in your Google AI plan' },
+  { id: 'gemini-4-carbon-low', name: 'Gemini 4 Carbon (Low)', description: 'Fastest & lightest — quick questions', provider: 'antigravity', costHint: 'Included in your Google AI plan' },
+  { id: 'gemini-4-hydrogen-high', name: 'Gemini 4 Hydrogen (High)', description: 'High-capability Gemini Hydrogen', provider: 'antigravity', costHint: 'Included in your Google AI plan' },
+];
+
+/**
  * Providers whose models are known up front and need no network call.
  *
  * Keyed by provider id so a caller can ask "do I already know this one's
@@ -50,6 +63,7 @@ export const CODEX_MODELS: CustomModelInfo[] = [
 export const SUBSCRIPTION_CLI_MODELS: Record<string, CustomModelInfo[]> = {
   'claude-code': CLAUDE_CODE_MODELS,
   codex: CODEX_MODELS,
+  antigravity: ANTIGRAVITY_MODELS,
 };
 
 /** True when this provider's models are known without asking the network. */

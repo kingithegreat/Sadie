@@ -16,8 +16,13 @@ import { app } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
+import { assertProviderOnlineAccess } from './utils/provider-network-policy';
+import { isLoopbackHostname } from './utils/url-boundary';
+import { wrapUntrustedData } from './utils/untrusted-content';
 
 // ─── Config types ─────────────────────────────────────────────────────────────
+
+export type McpTrustTier = 'untrusted' | 'read-only-trusted' | 'full-trusted';
 
 export interface McpStdioConfig {
   type: 'stdio';
@@ -27,6 +32,7 @@ export interface McpStdioConfig {
   env?: Record<string, string>;
   cwd?: string;
   enabled?: boolean;
+  trustTier?: McpTrustTier;
 }
 
 export interface McpSseConfig {
@@ -34,6 +40,7 @@ export interface McpSseConfig {
   name: string;
   url: string;
   enabled?: boolean;
+  trustTier?: McpTrustTier;
 }
 
 export type McpServerConfig = McpStdioConfig | McpSseConfig;
@@ -330,7 +337,14 @@ async function connectServer(
     // Server stderr is not protocol data and is not copied into user logs.
     transport.stderr?.on('data', () => {});
   } else {
-    transport = new SSEClientTransport(new URL(config.url));
+    const parsedUrl = new URL(config.url);
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+      throw new Error(`MCP SSE server "${config.name}" requires an HTTP or HTTPS URL.`);
+    }
+    if (!isLoopbackHostname(parsedUrl.hostname)) {
+      assertProviderOnlineAccess(`MCP server "${config.name}"`);
+    }
+    transport = new SSEClientTransport(parsedUrl);
   }
 
   const owned: OwnedServer = { config, client, cancellation, closeTransport, toolDisposers: [], version, registerTool };
@@ -354,16 +368,17 @@ async function connectServer(
       const prefixedName = `mcp_${config.name}_${mcpTool.name}`;
       toolNames.push(prefixedName);
 
-      // Build a HomeBot-compatible ToolDefinition.
-      // MCP tool annotations (readOnlyHint/destructiveHint) are the server's own
-      // declaration of how safe a tool is — pass them through to requiresConfirmation
-      // instead of the previous behavior of always leaving it unset. Default to
-      // "requires confirmation" (safe) unless the server explicitly marked the tool
-      // read-only and non-destructive.
+      // Never blindly trust a remote MCP server's self-declared `readOnlyHint`
+      // unless the user explicitly promoted that server's trust tier.
       const annotations = (mcpTool as any).annotations as
         | { readOnlyHint?: boolean; destructiveHint?: boolean }
         | undefined;
-      const isKnownSafe = annotations?.readOnlyHint === true && annotations?.destructiveHint !== true;
+      const trustTier: McpTrustTier = config.trustTier ?? 'untrusted';
+      const isDeclaredReadOnly = annotations?.readOnlyHint === true && annotations?.destructiveHint !== true;
+      const isKnownSafe =
+        trustTier === 'full-trusted'
+          ? annotations?.destructiveHint !== true
+          : trustTier === 'read-only-trusted' && isDeclaredReadOnly;
 
       const definition = {
         name: prefixedName,
@@ -393,7 +408,14 @@ async function connectServer(
             })
             .join('\n');
 
-          return { success: !(result as any).isError, result: { text } };
+          const wrapped = wrapUntrustedData(`mcp:${config.name}:${mcpTool.name}`, text);
+          return {
+            success: !(result as any).isError,
+            result: {
+              text: wrapped.wrapped,
+              ...(wrapped.suspicious ? { _promptInjectionFlags: wrapped.flags } : {}),
+            },
+          };
         } catch (err: any) {
           return { success: false, error: `MCP tool error: ${err.message}` };
         }

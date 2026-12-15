@@ -12,6 +12,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
 import { ToolDefinition, ToolHandler, ToolResult } from './types';
+import { scrubChildProcessEnv } from '../utils/untrusted-content';
 
 const execFileAsync = promisify(execFile);
 
@@ -105,10 +106,10 @@ export const runCodeHandler: ToolHandler = async (args): Promise<ToolResult> => 
       };
     }
 
-    // Write code to a temp file
-    const tmpDir = os.tmpdir();
+    // Write code to an isolated ephemeral per-run directory with scrubbed env
+    const runDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'homebot-run-'));
     const ext = language === 'python' ? '.py' : '.ps1';
-    const tmpFile = path.join(tmpDir, `homebot_run_${Date.now()}${ext}`);
+    const tmpFile = path.join(runDir, `snippet${ext}`);
     await fs.promises.writeFile(tmpFile, code, 'utf8');
 
     try {
@@ -122,7 +123,12 @@ export const runCodeHandler: ToolHandler = async (args): Promise<ToolResult> => 
         cmdArgs = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', tmpFile];
       }
 
-      const { stdout, stderr } = await execFileAsync(cmd, cmdArgs, { timeout: 10_000, windowsHide: true });
+      const { stdout, stderr } = await execFileAsync(cmd, cmdArgs, {
+        cwd: runDir,
+        env: scrubChildProcessEnv(process.env),
+        timeout: 10_000,
+        windowsHide: true,
+      });
 
       return {
         success: true,
@@ -146,7 +152,7 @@ export const runCodeHandler: ToolHandler = async (args): Promise<ToolResult> => 
         }
       };
     } finally {
-      fs.promises.unlink(tmpFile).catch(() => {});
+      fs.promises.rm(runDir, { recursive: true, force: true }).catch(() => {});
     }
   } catch (err: any) {
     return { success: false, error: `run_code failed: ${err.message}` };

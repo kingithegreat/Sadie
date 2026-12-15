@@ -9,6 +9,62 @@
 .media-studio .ms-dcc-branding { display: block; }
 .media-studio .ms-dcc-branding h2 { color: var(--text-primary); font-size: 1.2rem; }
 .ms-studio-tagline { color: var(--text-secondary); font-size: .88rem; margin: .35rem 0 0; }
+.ms-primary-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+}
+.ms-advanced-tabs-drawer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  margin-inline-start: auto;
+}
+.ms-advanced-tabs-summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .42rem .75rem;
+  border-radius: 999px;
+  border: 1px dashed var(--border-color, rgba(127, 127, 127, .35));
+  color: var(--text-secondary);
+  font-size: .82rem;
+  font-weight: 600;
+  user-select: none;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+.ms-advanced-tabs-summary::-webkit-details-marker { display: none; }
+.ms-advanced-tabs-summary:hover,
+.ms-advanced-tabs-drawer[open] > .ms-advanced-tabs-summary {
+  color: var(--text-primary);
+  border-color: var(--accent-primary, #708b56);
+  background: rgba(127, 127, 127, .08);
+}
+.ms-advanced-tabs-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  width: 100%;
+  padding-top: .5rem;
+  margin-top: .35rem;
+  border-top: 1px solid var(--border-color, rgba(127, 127, 127, .2));
+}
+.ms-workspace-guide {
+  margin-top: .65rem;
+  padding: .55rem .8rem;
+  border-radius: 10px;
+  background: rgba(127, 127, 127, .08);
+  border: 1px solid var(--border-color, rgba(127, 127, 127, .18));
+  color: var(--text-secondary);
+  font-size: .84rem;
+  line-height: 1.45;
+}
+.ms-workspace-guide strong { color: var(--text-primary); }
 .ms-workflow-overview {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) minmax(240px, 1fr);

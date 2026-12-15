@@ -14,6 +14,7 @@ export function MessageList({
   onReact,
   onEdit,
   onSendToMediaStudio,
+  onSendToAutomation,
 }: {
   messages: ChatMessage[];
   onCancel: (assistantId: string) => void;
@@ -24,6 +25,7 @@ export function MessageList({
   onReact?: (messageId: string, emoji: string) => void;
   onEdit?: (messageId: string, newContent: string) => void;
   onSendToMediaStudio?: (message: ChatMessage) => void;
+  onSendToAutomation?: (message: ChatMessage) => void;
 }) {
   const endRef = useRef<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -61,8 +63,31 @@ export function MessageList({
         <Wordmark size={64} className="welcome-logo" />
         <h2 className="welcome-title">Hello! I'm HomeBot</h2>
         <p className="welcome-subtitle">
-          Your friendly local AI assistant. I can help you with questions, create folders, move files, and more. What would you like to do today?
+          Your personal desktop AI assistant — just type what you need in plain English, drop in a file, or pick a starter below.
         </p>
+        <div className="welcome-quick-guide" aria-label="Quick start guide">
+          <div className="welcome-guide-card">
+            <span className="welcome-guide-step">1</span>
+            <div>
+              <strong>Ask anything</strong>
+              <span>Type below or click the mic to talk — no commands or setup needed.</span>
+            </div>
+          </div>
+          <div className="welcome-guide-card">
+            <span className="welcome-guide-step">2</span>
+            <div>
+              <strong>Drop files &amp; images</strong>
+              <span>Drag a PDF, Word doc, or screenshot straight into the box to discuss it.</span>
+            </div>
+          </div>
+          <div className="welcome-guide-card">
+            <span className="welcome-guide-step">3</span>
+            <div>
+              <strong>Pop open anywhere</strong>
+              <span>Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> anytime to show or hide HomeBot.</span>
+            </div>
+          </div>
+        </div>
         <div className="daily-content">
           <div className="daily-card daily-quote">
             <span className="daily-label">Quote of the Day</span>
@@ -138,6 +163,7 @@ export function MessageList({
               onReact={onReact}
               onEdit={onEdit}
               onSendToMediaStudio={onSendToMediaStudio}
+              onSendToAutomation={onSendToAutomation}
             />
           </React.Fragment>
         );

@@ -29,20 +29,31 @@ export function resolveDiscoveryPayload(
   settings: CloudLLMSettingsSlice | null | undefined,
 ): ResolvedDiscoveryPayload {
   const provider = payload?.provider || '';
-  const isCliProvider = provider === 'claude-code' || provider === 'codex';
+  const isCliProvider = provider === 'claude-code' || provider === 'codex' || provider === 'antigravity';
   const canonicalUrl = provider in PROVIDER_API_URLS ? PROVIDER_API_URLS[provider] : '';
 
   let apiUrl = payload?.apiUrl || '';
   let apiKey = (payload?.apiKey || '').trim();
+  const isMasked = apiKey.startsWith('••••••••');
 
   if (canonicalUrl) {
     // Trusted provider origin: pin the endpoint and attach the saved key ONLY
     // here, so a saved credential can never reach a caller-chosen host.
     apiUrl = canonicalUrl;
-    if (!apiKey) apiKey = apiKeyForProvider(settings, provider) || '';
+    if (!apiKey || isMasked) apiKey = apiKeyForProvider(settings, provider) || '';
   } else if (!isCliProvider) {
-    // Custom/local endpoint: keep the caller's own key, never a saved one.
-    apiKey = apiKey;
+    // Custom/local endpoint: keep the caller's own key, or restore the saved
+    // custom key ONLY if the caller echoed back the masked placeholder for the
+    // exact same saved custom endpoint URL.
+    if (isMasked) {
+      const savedCustom = settings?.customLLM;
+      apiKey =
+        savedCustom?.provider === 'custom' &&
+        savedCustom.apiUrl === apiUrl &&
+        typeof savedCustom.apiKey === 'string'
+          ? savedCustom.apiKey.trim()
+          : '';
+    }
   }
 
   return { apiUrl, apiKey, provider, canonical: !!canonicalUrl };

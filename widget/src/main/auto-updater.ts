@@ -2,12 +2,23 @@
 // Checks for updates from GitHub Releases on startup and notifies the user
 import { autoUpdater } from 'electron-updater';
 import { app, BrowserWindow } from 'electron';
+import { isE2E } from './env';
+import { getSettings } from './config-manager';
+import { resolveCloudLLM } from '../shared/cloud-llm';
 
 /** Catch handler for fire-and-forget ops — logs instead of silently swallowing */
 function safeCatch(e: unknown) { console.error('[HomeBot-CATCH]', e); }
 
 function isAutoUpdateEnabled(): boolean {
-  return app.isPackaged && process.env.HOMEBOT_ENABLE_AUTO_UPDATE === '1';
+  if (!app.isPackaged || isE2E) return false;
+  if (process.env.HOMEBOT_DISABLE_AUTO_UPDATE === '1') return false;
+  // Respect offline / local-only privacy choice unless explicitly enabled.
+  if (process.env.HOMEBOT_ENABLE_AUTO_UPDATE === '1') return true;
+  try {
+    return resolveCloudLLM(getSettings()).intended;
+  } catch {
+    return false;
+  }
 }
 
 export function initAutoUpdater(mainWindow: BrowserWindow): void {

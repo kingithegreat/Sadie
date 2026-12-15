@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useSettingsCtx } from './SettingsContext';
+import GoogleDriveConnectionCard from '../GoogleDriveConnectionCard';
 import {
   CONNECTIONS,
   buildServerConfig,
@@ -146,6 +147,7 @@ export default function ConnectionsSettingsSection() {
           )}
 
           <div className="sp-connections-grid" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <GoogleDriveConnectionCard />
             {CONNECTIONS.map((entry) => {
               const configured = configuredMap.get(entry.serverName);
               const connected = Boolean(configured);

@@ -17,6 +17,10 @@ import {
   buildBatchSummary,
   buildBlockedSummary,
 } from '../../../../src/trust/batch';
+import {
+  isHighImpactToolName,
+  isUntrustedToolName,
+} from '../utils/untrusted-content';
 import { 
   ToolDefinition, 
   ToolResult, 
@@ -57,6 +61,13 @@ import { codebaseToolDefs, codebaseToolHandlers } from './codebase';
 import { automationToolDefs, automationToolHandlers } from './automation';
 import { skillToolDefs, skillToolHandlers } from './skills';
 import { crmToolDefs, crmToolHandlers } from './crm';
+import { gdriveToolDefs, gdriveToolHandlers } from './gdrive';
+import { musicToolDefs, musicToolHandlers } from './music';
+import { radioToolDefs, radioToolHandlers } from './radio';
+import { hardwareToolDefs, hardwareToolHandlers } from './hardware';
+import { clipToolDefs, clipToolHandlers } from './clips';
+import { failoverToolDefs, failoverToolHandlers } from './failover';
+import { packagingToolDefs, packagingToolHandlers } from './packaging';
 import { browserControlToolDefs, browserControlToolHandlers } from './browser-control';
 import { initializeBundledModules } from '../modules/bundled';
 import { initializeMcpServers, seedMcpDefaults, discoverExternalMcpServers } from '../mcp-client';
@@ -250,6 +261,41 @@ const QUERY_SYNONYMS: Record<string, string[]> = {
   animatic: ['storyboard', 'media'],
   scene: ['storyboard', 'media'],
   shot: ['storyboard', 'media'],
+  drive: ['gdrive', 'search', 'read'],
+  gdrive: ['gdrive', 'search', 'read'],
+  gdoc: ['gdrive', 'read'],
+  gdocs: ['gdrive', 'read'],
+  gsheet: ['gdrive', 'read'],
+  music: ['music', 'generate', 'library'],
+  song: ['music', 'generate'],
+  beat: ['music', 'generate'],
+  soundtrack: ['music', 'generate'],
+  bgm: ['music', 'generate', 'library'],
+  jingle: ['music', 'generate'],
+  lofi: ['music', 'generate'],
+  melody: ['music', 'generate'],
+  radio: ['radio', 'station'],
+  station: ['radio', 'station'],
+  broadcast: ['radio', 'station'],
+  streetlight: ['radio', 'station'],
+  hardware: ['hardware', 'profile', 'inspect'],
+  gpu: ['hardware', 'profile', 'inspect'],
+  vram: ['hardware', 'profile', 'inspect'],
+  specs: ['hardware', 'profile', 'inspect'],
+  nvenc: ['hardware', 'profile', 'inspect'],
+  clip: ['clip', 'highlights', 'short'],
+  clips: ['clip', 'highlights', 'short'],
+  viral: ['clip', 'highlights', 'short'],
+  highlights: ['clip', 'highlights'],
+  repurpose: ['clip', 'short'],
+  remix: ['clip', 'short'],
+  batch: ['clip', 'batch', 'shorts'],
+  ytdlp: ['clip', 'ytdlp', 'install'],
+  failover: ['ai', 'failover', 'status'],
+  fallback: ['ai', 'failover', 'status'],
+  thumbnail: ['youtube', 'package', 'media'],
+  chapters: ['youtube', 'package', 'media'],
+  packaging: ['youtube', 'package', 'media'],
 
   // Verbs for starting something. Every entry above maps a noun to a domain;
   // none mapped the words people actually use to BEGIN a thing, and tool names
@@ -694,12 +740,20 @@ export async function executeToolBatch(
   const denied: string[] = [];
   const seen = new Set<string>();
   const overrides = new Set(options?.overrideAllowed || []);
+  // Turn-taint rule: if this batch reads untrusted external data (web, browser,
+  // news, RAG, external MCP), never allow a high-impact tool in the same batch
+  // to auto-execute via standing consent without an explicit per-batch override.
+  const batchHasUntrustedSource = calls.some((c) => isUntrustedToolName(c.name));
   for (const call of calls) {
     const name = call.name;
     if (seen.has(name)) continue;
     seen.add(name);
     try {
       if (overrides.has(name)) continue;
+      if (batchHasUntrustedSource && isHighImpactToolName(name)) {
+        denied.push(name);
+        continue;
+      }
       const precheckTool = getTool(name);
       const allowed = assertPermission(name, precheckTool ? !precheckTool.definition.requiresConfirmation : false);
       console.log(`[HomeBot Tools] Permission check for ${name}: allowed=${allowed}`);
@@ -1099,6 +1153,48 @@ export function initializeTools(force = false): void {
   // Register CRM tools (companies, contacts, deals, activities, tasks, brief)
   for (const def of crmToolDefs) {
     const handler = crmToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register native Google Drive tools (search, list folder, read Docs/Sheets/text)
+  for (const def of gdriveToolDefs) {
+    const handler = gdriveToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register free offline Music Studio tools (generate, list library, preview)
+  for (const def of musicToolDefs) {
+    const handler = musicToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register Streetlight Live Radio Station tools (status, start, open)
+  for (const def of radioToolDefs) {
+    const handler = radioToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register All-Hardware Auto-Tiering Advisor tool
+  for (const def of hardwareToolDefs) {
+    const handler = hardwareToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register Viral Clip Studio tools (detect highlights, create 9:16 short, batch shorts, install yt-dlp, list exports)
+  for (const def of clipToolDefs) {
+    const handler = clipToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register Smart AI Auto-Failover status tool
+  for (const def of failoverToolDefs) {
+    const handler = failoverToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register One-Click YouTube Packaging & Thumbnail tool
+  for (const def of packagingToolDefs) {
+    const handler = packagingToolHandlers[def.name];
     if (handler) registerTool(def.name, def, handler);
   }
 

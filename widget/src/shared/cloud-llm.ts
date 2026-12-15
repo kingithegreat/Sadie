@@ -60,10 +60,11 @@ const PROVIDER_KEY_FIELDS: Partial<Record<CustomLLMConfig['provider'], keyof Clo
 };
 
 /** Providers that authenticate without an API key:
- *  claude-code and codex both run a local CLI signed in to the user's own
- *  subscription (Claude Max / ChatGPT), so there is no key to store; custom
- *  endpoints may be unauthenticated local servers. */
-const KEYLESS_PROVIDERS: ReadonlySet<string> = new Set(['claude-code', 'codex', 'custom']);
+ *  claude-code, codex, and antigravity all run a local CLI signed in to the
+ *  user's own subscription (Claude Max / ChatGPT / Google AI Pro or Ultra),
+ *  so there is no key to store; custom endpoints may be unauthenticated local
+ *  servers. */
+const KEYLESS_PROVIDERS: ReadonlySet<string> = new Set(['claude-code', 'codex', 'antigravity', 'custom']);
 
 /**
  * The saved key for one provider — the single read path.

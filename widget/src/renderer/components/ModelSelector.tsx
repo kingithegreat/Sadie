@@ -250,24 +250,26 @@ const ModelSelector: React.FC<ModelSelectorProps> = ({
   // if network fetch hasn't populated models yet, populate from known models
   // for this provider or use the configured model.
   if (customModelInfos.length === 0 && (hasConfiguredApi || customLLM?.enabled)) {
+    const known = getFallbackModelsFor(customLLM?.provider);
     if (customLLM?.model) {
+      const matchedKnown = known.find(km => km.id === customLLM.model);
       customModelInfos.push({
         id: customLLM.model,
-        name: customLLM.name || customLLM.model,
-        shortName: customLLM.model.split('/').pop()?.split(':')[0] || 'API',
-        description: `${customLLM.provider?.toUpperCase() || 'Custom'} — ${customLLM.model}`,
+        name: matchedKnown?.name || customLLM.name || customLLM.model,
+        shortName: matchedKnown?.name || customLLM.model.split('/').pop()?.split(':')[0] || 'API',
+        description: matchedKnown?.description || `${customLLM.provider?.toUpperCase() || 'Custom'} — ${customLLM.model}`,
         type: 'custom',
         provider: customLLM.provider,
         installed: true,
+        costHint: matchedKnown?.costHint,
       });
     }
-    const known = getFallbackModelsFor(customLLM?.provider);
     for (const km of known) {
       if (!customModelInfos.some(m => m.id === km.id)) {
         customModelInfos.push({
           id: km.id,
           name: km.name || km.id,
-          shortName: km.name ? km.name.split(' ')[0] : km.id,
+          shortName: km.name || km.id,
           description: km.description || `${customLLM?.provider?.toUpperCase() || 'Cloud'} model`,
           type: 'custom' as const,
           provider: customLLM?.provider,

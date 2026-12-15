@@ -9,6 +9,7 @@ import { registerIpcHandlers } from './ipc-handlers';
 import { registerMessageRouter } from './message-router';
 import { initializeTools } from './tools';
 import { getSettings, saveSettings, applyHardwareProfile, getAndClearConfigRecovery } from './config-manager';
+import { profileForVram } from '../shared/hardware-presets';
 import { isE2E } from './env';
 import { detectGpuVram } from './moa';
 import { ensureN8nRunning } from './n8n-lifecycle';
@@ -600,7 +601,7 @@ app.whenReady().then(async () => {
         // Re-read immediately before saving; never restore the startup snapshot.
         const latestSettings = getSettings();
         if (gpu.vramGB !== null && !latestSettings.hardwareProfile) {
-          const profile = gpu.vramGB >= 16 ? '16gb+' : gpu.vramGB >= 8 ? '8gb' : '4gb';
+          const profile = profileForVram(gpu.vramGB) ?? '4gb';
           const patched = applyHardwareProfile({ ...latestSettings, hardwareProfile: profile });
           saveSettings(patched);
           console.log(`[MAIN] Hardware profile auto-set: ${profile} (${gpu.vramGB} GB VRAM, ${gpu.gpuName ?? 'unknown GPU'})`);
@@ -633,6 +634,22 @@ app.whenReady().then(async () => {
       console.log(`[MAIN] Global hotkey registered: ${hotkey}`);
     } else {
       console.warn(`[MAIN] Failed to register global hotkey: ${hotkey}`);
+    }
+
+    // Register hands-free global voice wake hotkey (default Ctrl+Shift+V)
+    const voiceHotkey = (settings as any).voiceHotkey || 'Ctrl+Shift+V';
+    if (voiceHotkey && voiceHotkey !== hotkey) {
+      const voiceReg = globalShortcut.register(voiceHotkey, () => {
+        if (!mainWindow || mainWindow.isDestroyed()) return;
+        mainWindow.show();
+        mainWindow.focus();
+        mainWindow.webContents.send('homebot:voice-wake');
+      });
+      if (voiceReg) {
+        console.log(`[MAIN] Hands-free voice hotkey registered: ${voiceHotkey}`);
+      } else {
+        console.warn(`[MAIN] Failed to register voice hotkey: ${voiceHotkey}`);
+      }
     }
   } catch (e) {
     console.error('[MAIN] Global hotkey registration error:', e);

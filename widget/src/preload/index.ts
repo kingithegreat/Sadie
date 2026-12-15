@@ -327,6 +327,12 @@ const electronAPI: ElectronAPI = {
     return () => ipcRenderer.removeListener('homebot:reminder-fired', listener);
   },
 
+  onVoiceWake: (cb: () => void) => {
+    const listener = () => cb();
+    ipcRenderer.on('homebot:voice-wake', listener);
+    return () => ipcRenderer.removeListener('homebot:voice-wake', listener);
+  },
+
   onHardwareProfileApplied: (cb: (data: { profile: string; vramGB: number; gpuName: string | null }) => void) => {
     const listener = (_ev: IpcRendererEvent, data: any) => cb(data);
     ipcRenderer.on('homebot:hardware-profile-applied', listener);
@@ -479,7 +485,7 @@ const electronAPI: ElectronAPI = {
     return await ipcRenderer.invoke(ALLOWED_CHANNELS.LIST_CUSTOM_MODELS, config);
   },
 
-  checkSubscriptionCli: async (provider: 'codex' | 'claude-code') => {
+  checkSubscriptionCli: async (provider: 'codex' | 'claude-code' | 'antigravity') => {
     return await ipcRenderer.invoke(ALLOWED_CHANNELS.CHECK_SUBSCRIPTION_CLI, provider);
   },
 
@@ -930,6 +936,38 @@ const electronAPI: ElectronAPI = {
   youtubeRemove: async () => ipcRenderer.invoke('homebot:media:youtube:remove'),
   youtubeUpload: async (jobId: string, metadata: import('../shared/youtube-connection').YouTubeVideoMetadata) =>
     ipcRenderer.invoke('homebot:media:youtube:upload', jobId, metadata),
+  gdriveConnectionStatus: async () => ipcRenderer.invoke('homebot:gdrive:status'),
+  gdriveImportCredentials: async () => ipcRenderer.invoke('homebot:gdrive:import'),
+  gdriveReuseYouTubeCredentials: async () => ipcRenderer.invoke('homebot:gdrive:reuse-youtube'),
+  gdriveConnect: async () => ipcRenderer.invoke('homebot:gdrive:connect'),
+  gdriveRefresh: async () => ipcRenderer.invoke('homebot:gdrive:refresh'),
+  gdriveCancel: async () => ipcRenderer.invoke('homebot:gdrive:cancel'),
+  gdriveRemove: async () => ipcRenderer.invoke('homebot:gdrive:remove'),
+  gdriveSearch: async (query?: string, limit?: number) => ipcRenderer.invoke('homebot:gdrive:search', query, limit),
+  musicEngineStatus: async (folderOverride?: string) => ipcRenderer.invoke('homebot:music:status', folderOverride),
+  musicGenerate: async (opts: import('../shared/music-studio').GenerateMusicOptions) =>
+    ipcRenderer.invoke('homebot:music:generate', opts),
+  musicPlayTrack: async (trackPath: string) => ipcRenderer.invoke('homebot:music:play', trackPath),
+  radioStationStatus: async () => ipcRenderer.invoke('homebot:radio:status'),
+  radioStationStart: async () => ipcRenderer.invoke('homebot:radio:start'),
+  radioStationStop: async () => ipcRenderer.invoke('homebot:radio:stop'),
+  radioStationOpen: async () => ipcRenderer.invoke('homebot:radio:open'),
+  hardwareProfile: async () => ipcRenderer.invoke('homebot:hardware:profile'),
+  hardwareApplyPreset: async () => ipcRenderer.invoke('homebot:hardware:apply-preset'),
+  clipStudioStatus: async () => ipcRenderer.invoke('homebot:clips:status'),
+  clipStudioDetectHighlights: async (args: { sourcePath: string; targetClipSec?: number; maxClips?: number }) =>
+    ipcRenderer.invoke('homebot:clips:detect-highlights', args),
+  clipStudioFetchSource: async (url: string) => ipcRenderer.invoke('homebot:clips:fetch-source', url),
+  clipStudioRender: async (opts: import('../shared/clip-studio').ClipRenderOptions) =>
+    ipcRenderer.invoke('homebot:clips:render', opts),
+  clipStudioListExports: async () => ipcRenderer.invoke('homebot:clips:list-exports'),
+  clipStudioInstallYtDlp: async () => ipcRenderer.invoke('homebot:clips:install-ytdlp'),
+  clipStudioRenderBatch: async (opts: import('../shared/clip-studio').BatchClipRenderOptions) =>
+    ipcRenderer.invoke('homebot:clips:render-batch', opts),
+  failoverStatus: async () => ipcRenderer.invoke('homebot:failover:status'),
+  packagingGenerate: async (input: import('../shared/youtube-packaging').YouTubePackageInput) =>
+    ipcRenderer.invoke('homebot:packaging:generate', input),
+  pickVideoFile: async () => ipcRenderer.invoke('homebot:media:pick-video'),
   mediaParseFeed: async (url: string) => ipcRenderer.invoke('homebot:media:parse-feed', url),
   mediaCreate: async (input: { title: string; format?: 'short' | 'long'; brief?: string; burnSubtitles?: boolean; outputSpec?: StudioOutputSpec }) =>
     ipcRenderer.invoke('homebot:media:create', input),

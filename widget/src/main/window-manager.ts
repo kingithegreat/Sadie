@@ -1,7 +1,8 @@
-import { BrowserWindow, screen } from 'electron';
+import { app, BrowserWindow, screen } from 'electron';
+import * as fs from 'fs';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { isDevelopment, isPackagedBuild } from './env';
+import { isDevelopment, isE2E, isPackagedBuild } from './env';
 import { getSettings } from './config-manager';
 
 /** Catch handler for fire-and-forget ops — logs instead of silently swallowing */
@@ -9,10 +10,13 @@ function safeCatch(e: unknown) { console.error('[HomeBot-CATCH]', e); }
 
 let mainWindow: BrowserWindow | null = null;
 
-// Widget mode dimensions and state
+// Widget mode dimensions and state.
+// Default to a normal desktop window so HomeBot behaves like every other
+// Windows/macOS/Linux app (snapping, minimizing, maximizing, normal z-order).
+// Users can still switch to compact widget mode from the header anytime.
 const WIDGET_SIZE = { width: 560, height: 820 };
 const EXPANDED_SIZE = { width: 1200, height: 800 };
-let isWidgetMode = process.env.HOMEBOT_E2E === '1' ? false : true;
+let isWidgetMode = false;
 
 export function createMainWindow(): BrowserWindow {
   console.log('[WINDOW] Creating main window...');
@@ -29,16 +33,12 @@ export function createMainWindow(): BrowserWindow {
   console.log('[WINDOW] Creating new BrowserWindow...');
   try { (global as any).__HOMEBOT_MAIN_LOG_BUFFER?.push('[MAIN] [WINDOW] Creating new BrowserWindow'); } catch (e) { safeCatch(e); }
 
-  // Create the browser window — frameless with custom chrome, deliberately NOT
-  // transparent. On Windows a transparent window loses its native thick frame,
-  // which is what the OS uses for edge-resizing, Win+Arrow snapping and Snap
-  // Layouts — `resizable: true` is silently neutered. Opaque + frameless (the
-  // VS Code model) keeps the custom titlebar AND normal resize/snap behaviour.
-  // The old glass-over-desktop look is now POSSIBLE via backgroundMaterial:
-  // 'acrylic' — the Electron 42 upgrade landed (42, not 43: better-sqlite3
-  // publishes prebuilds up to ABI 146/Electron 42; 43's ABI 148 isn't
-  // published yet). Not enabled here: cosmetic change, own PR.
+  // Use a real native OS window frame (with the menu bar auto-hidden) so
+  // Windows 11 Snap Layouts, Aero Snap (drag to screen edges/corners),
+  // Win+Arrow snapping, PowerToys FancyZones, double-click maximize, and
+  // 4-edge resizing all work identically to every other native desktop app.
   mainWindow = new BrowserWindow({
+    title: 'HomeBot',
     width: isWidgetMode ? WIDGET_SIZE.width : EXPANDED_SIZE.width,
     height: isWidgetMode ? WIDGET_SIZE.height : EXPANDED_SIZE.height,
     minWidth: 320,
@@ -48,17 +48,14 @@ export function createMainWindow(): BrowserWindow {
     minimizable: true,
     closable: true,
     movable: true,
-    // Widget mode always floats — that is intrinsic to being a desktop widget.
-    // In expanded mode the user's "Always on top" choice applies; before this it
-    // was hard-coded false, so the checkbox in General settings did nothing.
     alwaysOnTop: isWidgetMode || getSettings().alwaysOnTop,
-    frame: false,
+    frame: true,
+    autoHideMenuBar: true,
     transparent: false,
     // Pre-paint colour so the first frame isn't a white flash; matches --bg-dark.
     backgroundColor: '#15171b',
     hasShadow: true,
     show: false,
-    // Don't show in taskbar when in widget mode — acts like a desktop widget
     skipTaskbar: false,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -68,6 +65,9 @@ export function createMainWindow(): BrowserWindow {
       webviewTag: false     // Not used — web services use dedicated BrowserWindows
     }
   });
+  if (typeof (mainWindow as any).setMenuBarVisibility === 'function') {
+    (mainWindow as any).setMenuBarVisibility(false);
+  }
 
   // Never let the window grow or drift past the visible desktop — anything
   // anchored to its bottom edge (e.g. the Settings Save bar) becomes
@@ -148,6 +148,43 @@ export function createMainWindow(): BrowserWindow {
     console.error('[WINDOW] Failed to load page:', errorCode, errorDescription);
   });
 
+  // Crash & hang recovery: never leave the user stranded on a dead white/black screen
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    const msg = `[WINDOW] Renderer process gone: reason=${details.reason} exitCode=${details.exitCode}`;
+    console.error(msg);
+    try { (global as any).__HOMEBOT_MAIN_LOG_BUFFER?.push(`[MAIN] ${msg}`); } catch (e) { safeCatch(e); }
+    if (details.reason === 'clean-exit') return;
+    try {
+      const crashDir = path.join(app.getPath('userData'), 'logs', 'crashes');
+      fs.mkdirSync(crashDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(crashDir, `renderer-${Date.now()}.json`),
+        JSON.stringify({ timestamp: new Date().toISOString(), reason: details.reason, exitCode: details.exitCode }, null, 2),
+        'utf8',
+      );
+    } catch { /* best-effort crash telemetry */ }
+    if (mainWindow && !mainWindow.isDestroyed() && !isE2E) {
+      const { dialog } = require('electron');
+      dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: 'HomeBot Recovered From a Display Crash',
+        message: 'HomeBot had to restart its interface to protect your session.',
+        detail: `Reason: ${details.reason}. Your conversations and settings are safely saved.`,
+        buttons: ['Reload HomeBot', 'Close'],
+        defaultId: 0,
+      }).then((choice: { response: number }) => {
+        if (choice.response === 0 && mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.reload();
+        }
+      }).catch(() => {});
+    }
+  });
+
+  mainWindow.on('unresponsive', () => {
+    console.warn('[WINDOW] Renderer became unresponsive');
+    try { (global as any).__HOMEBOT_MAIN_LOG_BUFFER?.push('[MAIN] [WINDOW] Renderer became unresponsive'); } catch (e) { safeCatch(e); }
+  });
+
 // Handle console messages from renderer
   mainWindow.webContents.on('console-message', (_event, _level, message) => {
     console.log('[RENDERER]', message);
@@ -174,35 +211,39 @@ export function createMainWindow(): BrowserWindow {
 }
 
 /**
- * Keep the window inside the visible desktop.
+ * Rescue the window only if it becomes genuinely lost off-screen (e.g. after
+ * unplugging an external monitor).
  *
- * Making the window resizable (needed for native snap) also made it possible
- * to size or drag it taller than the screen. Anything anchored to the bottom
- * of the window then sits below the visible area — the Settings panel is
- * capped at 95vh of the WINDOW, so its Cancel/Save footer became unreachable
- * and settings could not be saved at all.
- *
- * Debounced because 'resize' and 'move' fire continuously while dragging;
- * re-positioning mid-drag would fight the user.
+ * IMPORTANT: Never clamp normal Windows Aero Snap / Snap Layout bounds!
+ * On Windows 10/11, snapped windows intentionally extend ~7-14px beyond
+ * `workArea` for invisible DWM drop-shadow borders (e.g. `x = -7`,
+ * `height = workArea.height + 7`). Calling `setBounds()` on those coordinates
+ * immediately breaks the OS snap state.
  */
 function keepWindowOnScreen(win: BrowserWindow): void {
   let timer: NodeJS.Timeout | null = null;
 
-  const clamp = () => {
+  const rescueIfLost = () => {
     if (!win || win.isDestroyed() || win.isMinimized() || win.isMaximized() || win.isFullScreen()) return;
     try {
       const b = win.getBounds();
       const area = screen.getDisplayMatching(b).workArea;
+      const SNAP_MARGIN = 24;
+
+      // Only rescue if the titlebar left the visible monitor vertically or
+      // almost the entire window slid off horizontally.
+      const titlebarTooHigh = b.y < area.y - SNAP_MARGIN;
+      const titlebarTooLow = b.y > area.y + area.height - 48;
+      const visibleWidth = Math.min(b.x + b.width, area.x + area.width) - Math.max(b.x, area.x);
+      const horizontallyLost = visibleWidth < 120;
+
+      if (!titlebarTooHigh && !titlebarTooLow && !horizontallyLost) return;
 
       const width = Math.min(b.width, area.width);
       const height = Math.min(b.height, area.height);
-      // Keep the top-left on screen so the titlebar stays grabbable.
       const x = Math.min(Math.max(b.x, area.x), area.x + area.width - width);
       const y = Math.min(Math.max(b.y, area.y), area.y + area.height - height);
-
-      if (width !== b.width || height !== b.height || x !== b.x || y !== b.y) {
-        win.setBounds({ x, y, width, height });
-      }
+      win.setBounds({ x, y, width, height });
     } catch (e) {
       safeCatch(e);
     }
@@ -210,11 +251,11 @@ function keepWindowOnScreen(win: BrowserWindow): void {
 
   const schedule = () => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(clamp, 220);
+    timer = setTimeout(rescueIfLost, 400);
   };
 
-  win.on('resize', schedule);
-  win.on('move', schedule);
+  win.on('moved', schedule);
+  win.on('resized', schedule);
   win.on('closed', () => { if (timer) clearTimeout(timer); });
 }
 

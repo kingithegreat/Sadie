@@ -50,7 +50,7 @@ export function defaultApiUrlFor(provider: string | undefined): string {
  * DeepSeek to Codex kept `https://api.deepseek.com/v1`, and the CLI launch
  * failed with "Codex CLI not found (https://api.deepseek.com/v1)".
  */
-const CLI_PROVIDERS: ReadonlySet<string> = new Set(['claude-code', 'codex']);
+const CLI_PROVIDERS: ReadonlySet<string> = new Set(['claude-code', 'codex', 'antigravity']);
 
 /** True when this provider is a local CLI rather than an HTTP endpoint. */
 export function isCliProvider(provider: string | undefined | null): boolean {
