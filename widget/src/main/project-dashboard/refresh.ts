@@ -33,6 +33,15 @@ export interface RefreshResult { snapshot: DashboardSnapshot; secretsUsed: strin
 
 const PLAN_MAX_AGE_DAYS = 30;
 
+/** Run fn over items with at most `limit` in flight; results keep input order. */
+export async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i]); } };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
+}
+
 function mergeProject(hub: ProjectConfig, local?: ProjectConfig): ProjectConfig {
   if (!local) return hub;
   // The registry wins; machine-specific fields (local folder, keywords) fall back to in-app settings.
@@ -133,17 +142,17 @@ export async function refreshDashboard(deps: RefreshDeps): Promise<RefreshResult
     }
     // Detail: every project repo; authenticated runs also detail recently-pushed other repos.
     const maxPullCi = gh.authenticated ? 5 : 1;
-    for (const full of projectRepos) {
+    await mapPool([...projectRepos], 4, async full => {
       const r = repoMap.get(full);
       if (r && !r.error) repoMap.set(full, await gh.detail(r, { maxPullCi }));
-    }
+    });
     const others = [...repoMap.values()].filter(r => !projectRepos.has(r.fullName.toLowerCase()) && !r.archived)
       .sort((a, b) => (b.pushedAt ?? '').localeCompare(a.pushedAt ?? ''));
-    otherRepos = [];
-    for (const r of others) {
-      const recent = r.pushedAt && now.getTime() - Date.parse(r.pushedAt) < 30 * 86_400_000;
-      otherRepos.push(gh.authenticated && recent && otherRepos.filter(o => !o.shallow).length < 10 ? await gh.detail(r, { maxPullCi: 3 }) : r);
-    }
+    // Authenticated runs read up to 10 recently-pushed other repos in detail.
+    const detailSet = new Set(gh.authenticated
+      ? others.filter(r => r.pushedAt && now.getTime() - Date.parse(r.pushedAt) < 30 * 86_400_000).slice(0, 10).map(r => r.fullName)
+      : []);
+    otherRepos = await mapPool(others, 4, async r => (detailSet.has(r.fullName) ? gh.detail(r, { maxPullCi: 3 }) : r));
     const errs = [...repoMap.values()].filter(r => r.error);
     if (errs.length) {
       ghState.ok = false;
