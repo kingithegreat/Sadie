@@ -60,7 +60,7 @@ export function deriveStatus(i: StatusInput): { status: DerivedStatus; reasons: 
   if (waiting.length) return { status: 'waiting_on_aden', reasons: waiting };
 
   const last = lastActivity(i);
-  if (!last) return { status: 'stale', reasons: ['no activity found in any source'] };
+  if (!last) return { status: 'stale', reasons: [i.repo?.error ? `no activity found — repo unreadable (${i.repo.error})` : 'no activity found in any source'] };
   const days = Math.floor((i.now.getTime() - Date.parse(last)) / 86_400_000);
   if (days > i.staleDays) return { status: 'stale', reasons: [`no activity for ${days} days (limit ${i.staleDays})`] };
   return { status: 'on_track', reasons: [`active ${days === 0 ? 'today' : `${days} day${days > 1 ? 's' : ''} ago`}, nothing blocking`] };

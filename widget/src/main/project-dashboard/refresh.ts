@@ -173,7 +173,9 @@ export async function refreshDashboard(deps: RefreshDeps): Promise<RefreshResult
   const gAuth = resolveGoogleAuth(deps.store, settings.drive.credentialName);
   for (const v of [gAuth.accessToken, gAuth.refreshToken, gAuth.clientSecret]) if (v) secrets.push(v);
   if (gAuth.problem) {
-    sources.push({ id: 'drive', ok: false, badge: /missing/.test(gAuth.problem) ? 'Google sign-in missing' : 'Google credential incomplete', detail: gAuth.problem });
+    const badge = /missing/.test(gAuth.problem) ? 'Google sign-in missing'
+      : /unavailable|unreadable|decrypt/.test(gAuth.problem) ? 'Credential store unavailable' : 'Google credential incomplete';
+    sources.push({ id: 'drive', ok: false, badge, detail: gAuth.problem });
   } else {
     try {
       const access = await googleAccessToken(http, gAuth);

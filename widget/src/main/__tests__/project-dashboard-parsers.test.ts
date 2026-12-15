@@ -267,6 +267,7 @@ describe('status rules', () => {
     expect(run({ repo: repo() }).status).toBe('on_track');
     expect(run({ repo: repo({ lastCommit: { sha: 's', message: 'm', date: '2026-11-01T00:00:00Z' }, pushedAt: '2026-11-01T00:00:00Z' }) })).toEqual({ status: 'stale', reasons: ['no activity for 44 days (limit 14)'] });
     expect(run({}).reasons).toEqual(['no activity found in any source']);
+    expect(run({ repo: { ...repo({ lastCommit: undefined }), error: 'not found' } }).reasons).toEqual(['no activity found — repo unreadable (not found)']);
     // Uncommitted local changes count as activity today.
     expect(run({ repo: repo({ lastCommit: undefined }), local: { folder: 'f', ahead: 0, behind: 0, changed: 1, untracked: 0 } }).status).toBe('on_track');
     expect(lastActivity({ planRows: [{ kind: 'NOW', text: 't', via: 'section', sectionDate: '2026-12-10' }], now })).toBe('2026-12-10T12:00:00.000Z');

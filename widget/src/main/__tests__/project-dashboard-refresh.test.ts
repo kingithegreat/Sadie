@@ -206,6 +206,14 @@ describe('Project Dashboard refresh (mocked sources, dummy tokens)', () => {
     expect(snapshot.cards).toHaveLength(2);
   });
 
+  it('falls back to the public owner listing when /user/repos is refused (403)', async () => {
+    const { http: base, calls } = makeHttp({ hub: 'missing' });
+    const http: HttpGet = async (url, init) => (url.includes('/user/repos') ? json(403, { message: 'Resource not accessible by integration' }) : base(url, init));
+    const { snapshot } = await refreshDashboard({ settings: settings(), store: makeStore(mockDir, { github: true }), http, git, now });
+    expect(calls.some(c => c.url.includes('/users/example/repos'))).toBe(true);
+    expect(snapshot.cards[0].repo?.headSha).toBe('widget-factory-head-sha');
+  });
+
   it('a rejected GitHub token becomes a badge, never a crash or a leaked token', async () => {
     const { http } = makeHttp({ hub: 'ok', ghStatus: 401 });
     const { snapshot } = await refreshDashboard({ settings: settings(), store: makeStore(mockDir, { github: true }), http, git, now });

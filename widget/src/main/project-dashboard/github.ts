@@ -142,14 +142,20 @@ export class GithubClient {
   async listOwnerRepos(owner: string): Promise<RepoSummary[]> {
     // Authenticated: /user/repos includes the owner's private repos. Filtered to `owner`.
     if (this.authenticated) {
-      const all: RepoSummary[] = [];
-      for (let page = 1; page <= 3; page++) {
-        const batch = parseRepoList(await this.get(`/user/repos?affiliation=owner&per_page=100&sort=pushed&page=${page}`));
-        all.push(...batch);
-        if (batch.length < 100) break;
+      try {
+        const all: RepoSummary[] = [];
+        for (let page = 1; page <= 3; page++) {
+          const batch = parseRepoList(await this.get(`/user/repos?affiliation=owner&per_page=100&sort=pushed&page=${page}`));
+          all.push(...batch);
+          if (batch.length < 100) break;
+        }
+        const mine = all.filter(r => r.fullName.toLowerCase().startsWith(`${owner.toLowerCase()}/`));
+        if (mine.length) return mine;
+      } catch (err) {
+        // A rejected token must surface; anything else (e.g. a token without
+        // user scope) falls back to the public listing below.
+        if ((err as SourceError).status === 401) throw err;
       }
-      const mine = all.filter(r => r.fullName.toLowerCase().startsWith(`${owner.toLowerCase()}/`));
-      if (mine.length) return mine;
     }
     return parseRepoList(await this.get(`/users/${encodeURIComponent(owner)}/repos?per_page=100&sort=pushed`));
   }
