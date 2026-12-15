@@ -6535,103 +6535,141 @@ ${shots.map((s, idx) => `
         </div>
 
         <div className="ms-workspace-ribbon" role="tablist" aria-label="Studio Workspaces">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeWorkspace === 'director'}
-            className={`ms-workspace-tab ${activeWorkspace === 'director' ? 'active' : ''}`}
-            onClick={() => setActiveWorkspace('director')}
-            title="Start here — create videos, generate scripts & voiceovers, and review previews"
+          <div className="ms-primary-tabs">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWorkspace === 'director'}
+              className={`ms-workspace-tab ${activeWorkspace === 'director' ? 'active' : ''}`}
+              onClick={() => setActiveWorkspace('director')}
+              title="Start here — create videos, generate scripts & voiceovers, and review previews"
+            >
+              <span className="ms-tab-icon">🎬</span>
+              <span className="ms-tab-name">Projects</span>
+              <span className="ms-tab-badge">{jobs.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWorkspace === 'storyboard'}
+              className={`ms-workspace-tab ${activeWorkspace === 'storyboard' ? 'active' : ''}`}
+              onClick={() => {
+                setActiveWorkspace('storyboard');
+                if (!storyboardProjects && !storyboardLoading) {
+                  loadStoryboardProjects();
+                }
+              }}
+              title="Break a story into visual shots, captions, and camera framing"
+            >
+              <span className="ms-tab-icon">🎨</span>
+              <span className="ms-tab-name">Storyboard</span>
+              {storyboardProjects && <span className="ms-tab-badge">{storyboardProjects.length}</span>}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeWorkspace === 'timeline'}
+              className={`ms-workspace-tab ${activeWorkspace === 'timeline' ? 'active' : ''}`}
+              onClick={() => setActiveWorkspace('timeline')}
+              title="Trim video clips, mix audio & music, add transitions, and export your master"
+            >
+              <span className="ms-tab-icon">✂️</span>
+              <span className="ms-tab-name">Timeline</span>
+            </button>
+          </div>
+
+          <details
+            className="ms-advanced-tabs-drawer"
+            open={['stage', 'router', 'ap', 'diagnostics'].includes(activeWorkspace) ? true : undefined}
           >
-            <span className="ms-tab-icon">🎬</span>
-            <span className="ms-tab-name">Projects</span>
-            <span className="ms-tab-badge">{jobs.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeWorkspace === 'storyboard'}
-            className={`ms-workspace-tab ${activeWorkspace === 'storyboard' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveWorkspace('storyboard');
-              if (!storyboardProjects && !storyboardLoading) {
-                loadStoryboardProjects();
-              }
-            }}
-            title="Break a story into visual shots, captions, and camera framing"
-          >
-            <span className="ms-tab-icon">🎨</span>
-            <span className="ms-tab-name">Storyboard</span>
-            {storyboardProjects && <span className="ms-tab-badge">{storyboardProjects.length}</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeWorkspace === 'timeline'}
-            className={`ms-workspace-tab ${activeWorkspace === 'timeline' ? 'active' : ''}`}
-            onClick={() => setActiveWorkspace('timeline')}
-            title="Adjust clip timing, color grade, and export specific ranges"
-          >
-            <span className="ms-tab-icon">✂️</span>
-            <span className="ms-tab-name">Timeline</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeWorkspace === 'stage'}
-            className={`ms-workspace-tab ${activeWorkspace === 'stage' ? 'active' : ''}`}
-            onClick={() => setActiveWorkspace('stage')}
-            title="Preview multi-plane framing and lighting for animated scenes"
-          >
-            <span className="ms-tab-icon">🎭</span>
-            <span className="ms-tab-name">Stage</span>
-            <span className="ms-tab-pill">{stageAspectRatio}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeWorkspace === 'router'}
-            className={`ms-workspace-tab ${activeWorkspace === 'router' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveWorkspace('router');
-              if (!movieProjects && !movieRunning) {
-                loadMovieProjects();
-              }
-            }}
-            title="Choose which image or video engine generates visuals for each shot"
-          >
-            <span className="ms-tab-icon">⚡</span>
-            <span className="ms-tab-name">Movie Router</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeWorkspace === 'ap'}
-            className={`ms-workspace-tab ${activeWorkspace === 'ap' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveWorkspace('ap');
-              if (!apEpisodes && !apLoading) {
-                openApSection();
-              }
-            }}
-            title="Ancient Pathways series episodes, scripts, and character tools"
-          >
-            <span className="ms-tab-icon">🏛️</span>
-            <span className="ms-tab-name">Ancient Pathways</span>
-            {apEpisodes && <span className="ms-tab-badge">{apEpisodes.length}</span>}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeWorkspace === 'diagnostics'}
-            className={`ms-workspace-tab ${activeWorkspace === 'diagnostics' ? 'active' : ''}`}
-            onClick={() => setActiveWorkspace('diagnostics')}
-            title="Check which video, audio, and image tools are installed and ready"
-          >
-            <span className="ms-tab-icon">🏥</span>
-            <span className="ms-tab-name">Diagnostics</span>
-            <span className="ms-tab-badge">Status</span>
-          </button>
+            <summary className="ms-advanced-tabs-summary">
+              <span>⚙️ Advanced tools</span>
+              <span className="ms-tab-badge">4</span>
+            </summary>
+            <div className="ms-advanced-tabs-list">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeWorkspace === 'stage'}
+                className={`ms-workspace-tab ${activeWorkspace === 'stage' ? 'active' : ''}`}
+                onClick={() => setActiveWorkspace('stage')}
+                title="Preview multi-plane framing and lighting for animated scenes"
+              >
+                <span className="ms-tab-icon">🎭</span>
+                <span className="ms-tab-name">Stage</span>
+                <span className="ms-tab-pill">{stageAspectRatio}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeWorkspace === 'router'}
+                className={`ms-workspace-tab ${activeWorkspace === 'router' ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveWorkspace('router');
+                  if (!movieProjects && !movieRunning) {
+                    loadMovieProjects();
+                  }
+                }}
+                title="Choose which image or video engine generates visuals for each shot"
+              >
+                <span className="ms-tab-icon">⚡</span>
+                <span className="ms-tab-name">Movie Router</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeWorkspace === 'ap'}
+                className={`ms-workspace-tab ${activeWorkspace === 'ap' ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveWorkspace('ap');
+                  if (!apEpisodes && !apLoading) {
+                    openApSection();
+                  }
+                }}
+                title="Ancient Pathways series episodes, scripts, and character tools"
+              >
+                <span className="ms-tab-icon">🏛️</span>
+                <span className="ms-tab-name">Ancient Pathways</span>
+                {apEpisodes && <span className="ms-tab-badge">{apEpisodes.length}</span>}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeWorkspace === 'diagnostics'}
+                className={`ms-workspace-tab ${activeWorkspace === 'diagnostics' ? 'active' : ''}`}
+                onClick={() => setActiveWorkspace('diagnostics')}
+                title="Check which video, audio, and image tools are installed and ready"
+              >
+                <span className="ms-tab-icon">🏥</span>
+                <span className="ms-tab-name">Diagnostics</span>
+                <span className="ms-tab-badge">Status</span>
+              </button>
+            </div>
+          </details>
+        </div>
+
+        <div className="ms-workspace-guide" role="note" aria-label="Workspace guide">
+          {activeWorkspace === 'director' && (
+            <><strong>Start here:</strong> Create a new video, generate scripts &amp; voiceovers, and review previews. Click <strong>Timeline</strong> once a video is ready to trim clips or mix audio.</>
+          )}
+          {activeWorkspace === 'storyboard' && (
+            <><strong>Storyboard:</strong> Plan scenes shot-by-shot with artwork, captions, and camera motion before rendering.</>
+          )}
+          {activeWorkspace === 'timeline' && (
+            <><strong>Video &amp; Audio Editor:</strong> Split or trim clips, balance narration and music ducking, add transitions, and export your final master.</>
+          )}
+          {activeWorkspace === 'stage' && (
+            <><strong>Advanced · Stage:</strong> Preview multi-plane camera framing and lighting ratios for animated scenes.</>
+          )}
+          {activeWorkspace === 'router' && (
+            <><strong>Advanced · Movie Router:</strong> Pick which local or cloud engine renders each shot in a project.</>
+          )}
+          {activeWorkspace === 'ap' && (
+            <><strong>Advanced · Ancient Pathways:</strong> Manage series episodes, scripts, and 2D character sprite sheets.</>
+          )}
+          {activeWorkspace === 'diagnostics' && (
+            <><strong>Advanced · Diagnostics:</strong> Check which local engines (FFmpeg, Ollama, ComfyUI, Whisper) are installed and ready.</>
+          )}
         </div>
       </div>
 
