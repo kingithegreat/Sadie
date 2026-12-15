@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import type { SavedAutomation, UpgradePrompt } from '../../shared/types';
 import { UpgradeModal } from './UpgradeModal';
 import { AutomationCredentials } from './AutomationCredentials';
+import { ProjectDashboard } from './ProjectDashboard';
 
 /** Detects the structured upgrade response a gated IPC handler returns. */
 function gateBlock(result: any): UpgradePrompt | null {
@@ -140,6 +141,7 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
   const [upgradePrompt, setUpgradePrompt] = useState<UpgradePrompt | null>(null);
   // Credentials live inside HomeBot now — this used to open n8n's own page.
   const [showCredentials, setShowCredentials] = useState(false);
+  const [showDashboard, setShowDashboard] = useState(false);
   const [isPro, setIsPro] = useState(true); // assume unlocked until status resolves
   const [checkoutUrl, setCheckoutUrl] = useState('homebot://upgrade');
   const [pendingDelete, setPendingDelete] = useState<SavedAutomation | null>(null);
@@ -511,6 +513,15 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
         >
           🔑 Credentials
         </button>
+        <button
+          type="button"
+          className={showDashboard ? 'btn-primary' : 'btn-secondary'}
+          onClick={() => setShowDashboard(v => !v)}
+          aria-pressed={showDashboard}
+          title="Project Dashboard: one Refresh shows where every project is up to — GitHub PRs and CI, the Current Plan doc, local git status and live sites — plus what is waiting on you. Read-only."
+        >
+          📊 Projects
+        </button>
         {n8nOnline && (
           <>
             <button
@@ -524,6 +535,8 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext }
           </>
         )}
       </div>
+
+      {showDashboard && <ProjectDashboard />}
 
       {showCredentials && (
         <AutomationCredentials
