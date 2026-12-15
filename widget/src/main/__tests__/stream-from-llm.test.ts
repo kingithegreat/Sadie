@@ -80,7 +80,9 @@ jest.mock('../tools', () => ({
   initializeTools: jest.fn(),
   getSmallModelTools: jest.fn(() => []),
   getFocusedOllamaTools: jest.fn(() => []),
+  getOllamaToolsForModel: jest.fn(() => []),
   getFocusedToolDefinitions: jest.fn(() => [{ type: 'function', function: { name: 'test_tool', parameters: {} } }]),
+  getToolDefinitionsForModel: jest.fn(() => [{ type: 'function', function: { name: 'test_tool', parameters: {} } }]),
   getAllToolDefinitions: jest.fn(() => [{ type: 'function', function: { name: 'test_tool', parameters: {} } }]),
   executeToolBatch: jest.fn(() => Promise.resolve([{ result: { text: '' } }])),
 }));

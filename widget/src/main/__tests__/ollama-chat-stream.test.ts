@@ -17,6 +17,8 @@ jest.mock('../memory-manager', () => ({
 jest.mock('../tools', () => ({
   initializeTools: jest.fn(), getSmallModelTools: jest.fn(() => [{ type: 'function', function: { name: 'read_file' } }]),
   getFocusedOllamaTools: jest.fn(() => [{ type: 'function', function: { name: 'read_file' } }]),
+  getOllamaToolsForModel: jest.fn(() => [{ type: 'function', function: { name: 'read_file' } }]),
+  getToolDefinitionsForModel: jest.fn(() => [{ name: 'read_file', description: 'read', parameters: { type: 'object', properties: {}, required: [] } }]),
   executeToolBatch: jest.fn(async () => []),
 }));
 jest.mock('../tools/rag', () => ({ ragSearchWarmup: jest.fn(async () => {}), ragSearch: jest.fn(() => null) }));
