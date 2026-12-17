@@ -853,8 +853,11 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
   // NBA results without writing a file.
   const wantsFile = /\b(create|make|write|save|put|give\s+me)\b/i.test(m) &&
                     /\b(file|document|doc|docx|note|text)\b/i.test(m);
+  const isAutomationBuilderPrompt =
+    /\b(build|create|set\s*up|make|design)\b.{0,40}\b(automation|workflow|routine)\b/i.test(m) ||
+    /\bwhen a file arrives\b/i.test(m);
 
-  if (wantsFile && !isOpinionQuestion && !isConversational) {
+  if (wantsFile && !isOpinionQuestion && !isConversational && !isAutomationBuilderPrompt) {
     // COMPOUND: surf/swell + file → use web search, not weather API
     const isSurfFileQuery = /\b(surf|swell|waves?|tide|ocean|marine|break|beach\s*break)\b/i.test(m);
     if (isSurfFileQuery) {
@@ -880,15 +883,16 @@ export async function preProcessIntent(userMessage: string, conversationId?: str
       ] };
     }
 
-    // COMPOUND: NBA/sports + file
-    if (/\b(nba|basketball|game(s)?|scores?|schedule|season|remaining|upcoming)\b/i.test(m)) {
-      let teamQuery = '';
-      const nbaTeamsForFile = ['warriors', 'lakers', 'celtics', 'bulls', 'heat', 'nets', 'knicks', 'suns', 'bucks', 'nuggets',
-                       'clippers', 'spurs', 'rockets', 'mavericks', 'thunder', 'jazz', 'kings', 'pelicans', 'grizzlies',
-                       'hawks', 'hornets', 'cavaliers', 'pistons', 'pacers', 'magic', 'wizards', 'raptors', 'timberwolves', 'blazers', '76ers', 'sixers'];
-      for (const team of nbaTeamsForFile) {
-        if (new RegExp(`\\b${team}\\b`, 'i').test(m)) { teamQuery = team; break; }
-      }
+    // COMPOUND: NBA/sports + file — require an explicit NBA/basketball/team reference so generic
+    // words like "schedule", "season", or "game" never hijack non-sports prompts.
+    const nbaTeamsForFile = ['warriors', 'lakers', 'celtics', 'bulls', 'heat', 'nets', 'knicks', 'suns', 'bucks', 'nuggets',
+                     'clippers', 'spurs', 'rockets', 'mavericks', 'thunder', 'jazz', 'kings', 'pelicans', 'grizzlies',
+                     'hawks', 'hornets', 'cavaliers', 'pistons', 'pacers', 'magic', 'wizards', 'raptors', 'timberwolves', 'blazers', '76ers', 'sixers'];
+    let teamQuery = '';
+    for (const team of nbaTeamsForFile) {
+      if (new RegExp(`\\b${team}\\b`, 'i').test(m)) { teamQuery = team; break; }
+    }
+    if (/\b(nba|basketball)\b/i.test(m) || teamQuery) {
       const wantsSeason = /\b(seasons?|remaining|upcoming)\b/i.test(m) || /\ball\b/i.test(m);
       const dateRange = wantsSeason ? 'season' : (/last week|this week|last_7_days|last 7 days/i.test(m) ? 'last_7_days' : '');
       return { calls: [
