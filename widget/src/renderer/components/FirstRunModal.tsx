@@ -36,6 +36,29 @@ const CLOUD_PROVIDERS: { id: CustomLLMConfig['provider']; name: string; freeHint
   { id: 'together', name: 'Together AI', signupUrl: 'https://api.together.ai/settings/api-keys' },
 ];
 
+const FEATURED_CLOUD_PROVIDER_COUNT = 6;
+
+const FIRST_WIN_STARTERS = [
+  {
+    icon: '💬',
+    title: 'Quick Local Check',
+    desc: 'Prove local tools work right away',
+    prompt: 'Summarize the latest files in my Downloads folder',
+  },
+  {
+    icon: '🎬',
+    title: 'Media Studio',
+    desc: 'Draft a short video with scenes & voiceover',
+    prompt: 'Draft a 30-second video script with scenes and voiceover notes for Media Studio',
+  },
+  {
+    icon: '⚡',
+    title: 'Daily Automation',
+    desc: 'Create a 1-click routine that runs locally',
+    prompt: 'Build a Morning Briefing automation I can run in 1 click',
+  },
+] as const;
+
 const PROVIDER_DEFAULT_MODELS: Record<string, string> = {
   openai: 'gpt-4o-mini',
   anthropic: 'claude-sonnet-5',
@@ -157,6 +180,7 @@ export default function FirstRunModal({
     }
   };
   const [step, setStep] = useState<Step>('welcome');
+  const [copiedStarter, setCopiedStarter] = useState<string | null>(null);
   const [telemetryConsent, setTelemetryConsent] = useState(false);
   const [setupPath, setSetupPath] = useState<SetupPath>(null);
 
@@ -860,7 +884,7 @@ export default function FirstRunModal({
               )}
 
               <div className="wizard-cloud-provider-grid">
-                {CLOUD_PROVIDERS.map(p => (
+                {CLOUD_PROVIDERS.slice(0, FEATURED_CLOUD_PROVIDER_COUNT).map(p => (
                   <button
                     type="button"
                     key={p.id}
@@ -872,6 +896,38 @@ export default function FirstRunModal({
                   </button>
                 ))}
               </div>
+              {CLOUD_PROVIDERS.length > FEATURED_CLOUD_PROVIDER_COUNT && (
+                <details
+                  className="wizard-more-providers"
+                  open={CLOUD_PROVIDERS.slice(FEATURED_CLOUD_PROVIDER_COUNT).some(p => p.id === cloudProvider) ? true : undefined}
+                  style={{ marginTop: 8 }}
+                >
+                  <summary
+                    style={{
+                      cursor: 'pointer',
+                      fontSize: '0.82rem',
+                      color: 'var(--text-secondary)',
+                      userSelect: 'none',
+                      padding: '4px 2px',
+                    }}
+                  >
+                    More providers ({CLOUD_PROVIDERS.length - FEATURED_CLOUD_PROVIDER_COUNT}) ▾
+                  </summary>
+                  <div className="wizard-cloud-provider-grid" style={{ marginTop: 8 }}>
+                    {CLOUD_PROVIDERS.slice(FEATURED_CLOUD_PROVIDER_COUNT).map(p => (
+                      <button
+                        type="button"
+                        key={p.id}
+                        className={`wizard-cloud-chip${cloudProvider === p.id ? ' selected' : ''}`}
+                        onClick={() => { invalidateCloudCheck(); setCloudProvider(p.id); if (p.subscription) setCloudApiKey(''); }}
+                      >
+                        {p.name}
+                        {p.freeHint && <span className="wizard-free-badge">free</span>}
+                      </button>
+                    ))}
+                  </div>
+                </details>
+              )}
 
               {/* The chip badge can only say "free"; the specific promise —
                   free tier vs free models vs free inference — renders here,
@@ -972,7 +1028,53 @@ export default function FirstRunModal({
                   : 'AI is not configured yet. You can finish setting up any time from Settings.'}
               </p>
               <div className="wizard-suggestions">
-                <p>Start with a simple chat: “Hello, what can you help me with?”</p>
+                <p>Start with a simple chat: “Hello, what can you help me with?” — or click a 30-second starter below to copy it:</p>
+                <div
+                  className="wizard-bento-grid"
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                    gap: 8,
+                    marginTop: 10,
+                    textAlign: 'left',
+                  }}
+                >
+                  {FIRST_WIN_STARTERS.map(item => {
+                    const isCopied = copiedStarter === item.title;
+                    return (
+                      <button
+                        key={item.title}
+                        type="button"
+                        className="wizard-bento-card"
+                        onClick={() => {
+                          try { navigator.clipboard?.writeText?.(item.prompt); } catch { /* ignore */ }
+                          setCopiedStarter(item.title);
+                        }}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                          padding: '10px 12px',
+                          borderRadius: 12,
+                          border: `1px solid ${isCopied ? 'var(--accent-primary, #708b56)' : 'var(--border-color, rgba(127, 127, 127, 0.25))'}`,
+                          background: 'rgba(127, 127, 127, 0.07)',
+                          color: 'var(--text-primary)',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          transition: 'border-color 160ms ease, transform 160ms ease, background 160ms ease',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.86rem', fontWeight: 600 }}>
+                          <span>{item.icon} {item.title}</span>
+                          {isCopied && <span style={{ fontSize: '0.72rem', color: 'var(--accent-primary, #708b56)' }}>Copied ✓</span>}
+                        </div>
+                        <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', lineHeight: 1.35 }}>
+                          {item.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
               <label className="wizard-telemetry-consent">
                 <input
