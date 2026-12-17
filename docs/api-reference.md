@@ -1028,58 +1028,60 @@ artwork retain their existing behavior.
 > IPC lists resolve literal channels and constant bindings without executing code.
 > Dynamically computed registration names require runtime inspection.
 
-**Preload methods (320)** — `window.electron`
+**Preload methods (328)** — `window.electron`
 
 ```
-addFeed                             addMessage                          browserAttach                       browserBack
-browserBounds                       browserCapture                      browserDetach                       browserForward
-browserNavigate                     browserReload                       cancelStream                        captureLogs
-captureScreen                       changesDiff                         changesList                         checkConnection
-checkOllamaInstalled                checkSubscriptionCli                clearPermissionAudit                clipStudioDetectHighlights
-clipStudioFetchSource               clipStudioInstallYtDlp              clipStudioListExports               clipStudioRender
-clipStudioRenderBatch               clipStudioStatus                    closeWindow                         compactConversation
-createAutomation                    createConversation                  createProblemReport                 deleteAutomation
-deleteConversation                  deleteOllamaModel                   detectGpuVram                       downloadOllama
-downloadUpdate                      executeImageGenerate                exportChat                          exportConversation
-exportPermissionAudit               exportSettings                      exportTelemetryConsent              failoverStatus
-fetchFeeds                          fetchPageContent                    gdriveCancel                        gdriveConnect
-gdriveConnectionStatus              gdriveImportCredentials             gdriveRefresh                       gdriveRemove
-gdriveReuseYouTubeCredentials       gdriveSearch                        generateQuiz                        generateQuizFromRag
-generateTitle                       getAnalyticsSummary                 getBatchSummaries                   getCapabilityReport
-getConfigPath                       getConversation                     getCrmActivity                      getCrmDashboard
-getEnv                              getGeneratedImage                   getMode                             getPerfAggregates
-getPerfHistory                      getSettings                         getSupervisorStatus                 getUncensoredMode
-getWidgetMode                       hardwareApplyPreset                 hardwareProfile                     hasPermission
-importSettings                      improvePrompt                       installUpdate                       invoke
-licenseActivate                     licenseDeactivate                   licenseStatus                       listAllFeeds
-listCustomLLMModels                 listFeedSources                     listMediaCapabilities               listOllamaModels
-listTools                           loadAutomations                     loadConversations                   loadQuizProgress
-maximizeWindow                      mcpAddServer                        mcpGetStatus                        mcpListServers
-mcpRemoveServer                     mcpToggleServer                     mediaAdvance                        mediaAncientPathwaysDoctor
-mediaAncientPathwaysEpisodes        mediaAncientPathwaysGetAnchors      mediaAncientPathwaysGetSprite       mediaAncientPathwaysRun
-mediaAncientPathwaysSaveAnchor      mediaAncientPathwaysShowrunner      mediaAncientPathwaysStatus          mediaAncientPathwaysSuggestAnchors
-mediaApprove                        mediaCreate                         mediaDelete                         mediaDeliverToFinished
-mediaFfmpegSetup                    mediaFfmpegStatus                   mediaGetExportState                 mediaList
-mediaListMusicTracks                mediaMarkPublished                  mediaMovieCancelColabJob            mediaMovieListColabJobs
-mediaMovieListProjects              mediaMovieRetryColabJob             mediaMovieRun                       mediaParseFeed
-mediaReject                         mediaRun                            mediaSaveMusicConfig                mediaSeriesSettingsDelete
-mediaSeriesSettingsGet              mediaSeriesSettingsList             mediaSeriesSettingsSave             mediaSeriesSettingsSegment
-mediaSpliceVideo                    mediaStoryboardBreakdown            mediaStoryboardConfirmPaidFrames    mediaStoryboardCreate
-mediaStoryboardFrameProviders       mediaStoryboardGenerateFrame        mediaStoryboardGenerateScript       mediaStoryboardGet
-mediaStoryboardList                 mediaStoryboardRender               mediaStoryboardSave                 mediaStoryboardSaveScript
-mediaStoryboardSetFrameProvider     mediaStoryboardSetShotImage         mediaStoryboardSetVideoModel        mediaTrimClip
-minimizeWindow                      moduleList                          moduleSetEnabled                    musicEngineStatus
-musicGenerate                       musicPlayTrack                      onAssistantToolActivity             onBatchSummary
-onBrowserState                      onConfigRecovered                   onConfirmationRequest               onConversationCompacted
-onHardwareProfileApplied            onHideWindow                        onMediaAncientPathwaysProgress      onMediaFfmpegProgress
-onMessage                           onModelFallback                     onModulesChanged                    onNavigate
-onOllamaDownloadProgress            onOllamaStatus                      onPermissionRequest                 onProactiveBriefing
-onPullModelProgress                 onReminderFired                     onSdCppSetupProgress                onShowWindow
-onStreamChunk                       onStreamEnd                         onStreamError                       onSupervisorStatus
-onTerminalExit                      onTerminalOutput                    onTitleUpdated                      onUpdateAvailable
-onUpdateDownloaded                  onUpdateProgress                    onVoiceWake                         onWhisperProgress
-onWidgetModeChanged                 onWorkspaceTaskEvent                onWorkspaceTerminalEvent            openExternalUrl
-openFile                            packagingGenerate                   parseDocument                       pickVideoFile
+addFeed                             addMessage                          automationCredentialDelete          automationCredentialSave
+automationCredentialTest            automationCredentialsList           automationN8nKeySave                browserAttach
+browserBack                         browserBounds                       browserCapture                      browserDetach
+browserForward                      browserNavigate                     browserReload                       cancelStream
+captureLogs                         captureScreen                       changesDiff                         changesList
+checkConnection                     checkOllamaInstalled                checkSubscriptionCli                clearPermissionAudit
+clipStudioDetectHighlights          clipStudioFetchSource               clipStudioInstallYtDlp              clipStudioListExports
+clipStudioRender                    clipStudioRenderBatch               clipStudioStatus                    closeWindow
+compactConversation                 createAutomation                    createConversation                  createProblemReport
+deleteAutomation                    deleteConversation                  deleteOllamaModel                   detectGpuVram
+downloadOllama                      downloadUpdate                      executeImageGenerate                exportChat
+exportConversation                  exportPermissionAudit               exportSettings                      exportTelemetryConsent
+failoverStatus                      fetchFeeds                          fetchPageContent                    gdriveCancel
+gdriveConnect                       gdriveConnectionStatus              gdriveImportCredentials             gdriveRefresh
+gdriveRemove                        gdriveReuseYouTubeCredentials       gdriveSearch                        generateQuiz
+generateQuizFromRag                 generateTitle                       getAnalyticsSummary                 getBatchSummaries
+getCapabilityReport                 getConfigPath                       getConversation                     getCrmActivity
+getCrmDashboard                     getEnv                              getGeneratedImage                   getMode
+getPerfAggregates                   getPerfHistory                      getSettings                         getSupervisorStatus
+getUncensoredMode                   getWidgetMode                       hardwareApplyPreset                 hardwareProfile
+hasPermission                       importSettings                      improvePrompt                       installUpdate
+invoke                              licenseActivate                     licenseDeactivate                   licenseStatus
+listAllFeeds                        listCustomLLMModels                 listFeedSources                     listMediaCapabilities
+listOllamaModels                    listTools                           loadAutomations                     loadConversations
+loadQuizProgress                    maximizeWindow                      mcpAddServer                        mcpGetStatus
+mcpListServers                      mcpRemoveServer                     mcpToggleServer                     mediaAdvance
+mediaAncientPathwaysDoctor          mediaAncientPathwaysEpisodes        mediaAncientPathwaysGetAnchors      mediaAncientPathwaysGetSprite
+mediaAncientPathwaysRun             mediaAncientPathwaysSaveAnchor      mediaAncientPathwaysShowrunner      mediaAncientPathwaysStatus
+mediaAncientPathwaysSuggestAnchors  mediaApprove                        mediaCreate                         mediaDelete
+mediaDeliverToFinished              mediaFfmpegSetup                    mediaFfmpegStatus                   mediaGetExportState
+mediaList                           mediaListMusicTracks                mediaMarkPublished                  mediaMovieCancelColabJob
+mediaMovieListColabJobs             mediaMovieListProjects              mediaMovieRetryColabJob             mediaMovieRun
+mediaParseFeed                      mediaReject                         mediaRun                            mediaSaveMusicConfig
+mediaSeriesSettingsDelete           mediaSeriesSettingsGet              mediaSeriesSettingsList             mediaSeriesSettingsSave
+mediaSeriesSettingsSegment          mediaSpliceVideo                    mediaStoryboardBreakdown            mediaStoryboardConfirmPaidFrames
+mediaStoryboardCreate               mediaStoryboardFrameProviders       mediaStoryboardGenerateFrame        mediaStoryboardGenerateScript
+mediaStoryboardGet                  mediaStoryboardList                 mediaStoryboardRender               mediaStoryboardSave
+mediaStoryboardSaveScript           mediaStoryboardSetFrameProvider     mediaStoryboardSetShotImage         mediaStoryboardSetVideoModel
+mediaTrimClip                       minimizeWindow                      moduleList                          moduleSetEnabled
+musicEngineStatus                   musicGenerate                       musicPlayTrack                      onAssistantToolActivity
+onBatchSummary                      onBrowserState                      onConfigRecovered                   onConfirmationRequest
+onConversationCompacted             onHardwareProfileApplied            onHideWindow                        onMediaAncientPathwaysProgress
+onMediaFfmpegProgress               onMessage                           onModelFallback                     onModulesChanged
+onNavigate                          onOllamaDownloadProgress            onOllamaStatus                      onPermissionRequest
+onProactiveBriefing                 onPullModelProgress                 onReminderFired                     onSdCppSetupProgress
+onShowWindow                        onStreamChunk                       onStreamEnd                         onStreamError
+onSupervisorStatus                  onTerminalExit                      onTerminalOutput                    onTitleUpdated
+onUpdateAvailable                   onUpdateDownloaded                  onUpdateProgress                    onVoiceWake
+onWhisperProgress                   onWidgetModeChanged                 onWorkspaceTaskEvent                onWorkspaceTerminalEvent
+openExternalUrl                     openFile                            packagingGenerate                   parseDocument
+pickVideoFile                       projectDashboardGet                 projectDashboardRefresh             projectDashboardSaveSettings
 pullModel                           pullModelStream                     radioStationOpen                    radioStationStart
 radioStationStatus                  radioStationStop                    ragClear                            ragIndex
 ragList                             readConsentLog                      readDebugLogs                       readPermissionAudit
@@ -1113,98 +1115,102 @@ youtubeCancel                       youtubeConnect                      youtubeC
 youtubeImportCredentials            youtubeRefresh                      youtubeRemove                       youtubeUpload
 ```
 
-**IPC channels, renderer → main (287)**
+**IPC channels, renderer → main (295)**
 
 ```
 homebot:__e2e_get_router_logs                   homebot:__e2e_invoke_tool_batch
 homebot:__e2e_ping                              homebot:__e2e_trigger_upstream_error
 homebot:add-feed                                homebot:add-message
-homebot:append-renderer-log                     homebot:automation:image:generate
-homebot:browse-status                           homebot:browser:attach
-homebot:browser:back                            homebot:browser:bounds
-homebot:browser:capture                         homebot:browser:detach
-homebot:browser:forward                         homebot:browser:navigate
-homebot:browser:reload                          homebot:capability-report
-homebot:capture-logs                            homebot:capture-screen
-homebot:changes-diff                            homebot:changes-list
-homebot:check-connection                        homebot:check-ollama-installed
-homebot:check-subscription-cli                  homebot:clear-permission-audit
-homebot:clipboard-write                         homebot:clips:detect-highlights
-homebot:clips:fetch-source                      homebot:clips:install-ytdlp
-homebot:clips:list-exports                      homebot:clips:render
-homebot:clips:render-batch                      homebot:clips:status
-homebot:compact-conversation                    homebot:confirmation-response
-homebot:create-automation                       homebot:create-conversation
-homebot:delete-automation                       homebot:delete-conversation
-homebot:delete-ollama-model                     homebot:detect-gpu-vram
-homebot:download-ollama                         homebot:download-update
-homebot:export-chat                             homebot:export-consent
-homebot:export-conversation                     homebot:export-permission-audit
-homebot:export-settings                         homebot:failover:status
-homebot:fetch-feeds                             homebot:fetch-page-content
-homebot:gdrive:cancel                           homebot:gdrive:connect
-homebot:gdrive:import                           homebot:gdrive:refresh
-homebot:gdrive:remove                           homebot:gdrive:reuse-youtube
-homebot:gdrive:search                           homebot:gdrive:status
-homebot:generate-quiz                           homebot:generate-quiz-from-rag
-homebot:generate-title                          homebot:get-analytics-summary
-homebot:get-batch-summaries                     homebot:get-config-path
-homebot:get-conversation                        homebot:get-crm-activity
-homebot:get-crm-dashboard                       homebot:get-env
-homebot:get-generated-image                     homebot:get-mode
-homebot:get-perf-aggregates                     homebot:get-perf-history
-homebot:get-settings                            homebot:get-supervisor-status
-homebot:get-uncensored-mode                     homebot:get-widget-mode
-homebot:grab-browse-content                     homebot:hardware:apply-preset
-homebot:hardware:profile                        homebot:has-permission
-homebot:import-settings                         homebot:improve-prompt
-homebot:install-update                          homebot:license:activate
-homebot:license:deactivate                      homebot:license:status
-homebot:list-all-feeds                          homebot:list-custom-llm-models
-homebot:list-feed-sources                       homebot:list-media-capabilities
-homebot:list-ollama-models                      homebot:list-tools
-homebot:load-automations                        homebot:load-conversations
-homebot:load-quiz-progress                      homebot:mcp-add-server
-homebot:mcp-get-status                          homebot:mcp-list-servers
-homebot:mcp-remove-server                       homebot:mcp-toggle-server
-homebot:media:advance                           homebot:media:ancient-pathways-doctor
-homebot:media:ancient-pathways-episodes         homebot:media:ancient-pathways-get-anchors
-homebot:media:ancient-pathways-get-sprite       homebot:media:ancient-pathways-run
-homebot:media:ancient-pathways-save-anchor      homebot:media:ancient-pathways-showrunner
-homebot:media:ancient-pathways-status           homebot:media:ancient-pathways-suggest-anchors
-homebot:media:approve                           homebot:media:create
-homebot:media:delete                            homebot:media:deliver-finished
-homebot:media:export-state                      homebot:media:ffmpeg-setup
-homebot:media:ffmpeg-status                     homebot:media:list
-homebot:media:mark-published                    homebot:media:movie:colab:cancel
-homebot:media:movie:colab:list                  homebot:media:movie:colab:retry
-homebot:media:movie:list-projects               homebot:media:movie:run
-homebot:media:music:list                        homebot:media:music:save-config
-homebot:media:parse-feed                        homebot:media:pick-video
-homebot:media:reject                            homebot:media:run
-homebot:media:series-settings:delete            homebot:media:series-settings:get
-homebot:media:series-settings:list              homebot:media:series-settings:save
-homebot:media:series-settings:segment           homebot:media:splice-video
-homebot:media:storyboard:breakdown              homebot:media:storyboard:confirm-paid-frames
-homebot:media:storyboard:create                 homebot:media:storyboard:frame-providers
-homebot:media:storyboard:generate-frame         homebot:media:storyboard:generate-script
-homebot:media:storyboard:get                    homebot:media:storyboard:list
-homebot:media:storyboard:render                 homebot:media:storyboard:save
-homebot:media:storyboard:save-script            homebot:media:storyboard:set-frame-provider
-homebot:media:storyboard:set-shot-image         homebot:media:storyboard:set-video-model
-homebot:media:trim-clip                         homebot:media:youtube:cancel
-homebot:media:youtube:connect                   homebot:media:youtube:connect-upload
-homebot:media:youtube:import                    homebot:media:youtube:refresh
-homebot:media:youtube:remove                    homebot:media:youtube:status
-homebot:media:youtube:upload                    homebot:message
-homebot:modules:list                            homebot:modules:set-enabled
-homebot:music:generate                          homebot:music:play
-homebot:music:status                            homebot:n8n-test-connection
-homebot:open-browse                             homebot:open-external-url
-homebot:open-file                               homebot:open-web-service
-homebot:packaging:generate                      homebot:parse-document
-homebot:permission-response                     homebot:problem-report:create
-homebot:problem-report:show                     homebot:pull-model
+homebot:append-renderer-log                     homebot:automation-credentials-delete
+homebot:automation-credentials-list             homebot:automation-credentials-n8n-key
+homebot:automation-credentials-save             homebot:automation-credentials-test
+homebot:automation:image:generate               homebot:browse-status
+homebot:browser:attach                          homebot:browser:back
+homebot:browser:bounds                          homebot:browser:capture
+homebot:browser:detach                          homebot:browser:forward
+homebot:browser:navigate                        homebot:browser:reload
+homebot:capability-report                       homebot:capture-logs
+homebot:capture-screen                          homebot:changes-diff
+homebot:changes-list                            homebot:check-connection
+homebot:check-ollama-installed                  homebot:check-subscription-cli
+homebot:clear-permission-audit                  homebot:clipboard-write
+homebot:clips:detect-highlights                 homebot:clips:fetch-source
+homebot:clips:install-ytdlp                     homebot:clips:list-exports
+homebot:clips:render                            homebot:clips:render-batch
+homebot:clips:status                            homebot:compact-conversation
+homebot:confirmation-response                   homebot:create-automation
+homebot:create-conversation                     homebot:delete-automation
+homebot:delete-conversation                     homebot:delete-ollama-model
+homebot:detect-gpu-vram                         homebot:download-ollama
+homebot:download-update                         homebot:export-chat
+homebot:export-consent                          homebot:export-conversation
+homebot:export-permission-audit                 homebot:export-settings
+homebot:failover:status                         homebot:fetch-feeds
+homebot:fetch-page-content                      homebot:gdrive:cancel
+homebot:gdrive:connect                          homebot:gdrive:import
+homebot:gdrive:refresh                          homebot:gdrive:remove
+homebot:gdrive:reuse-youtube                    homebot:gdrive:search
+homebot:gdrive:status                           homebot:generate-quiz
+homebot:generate-quiz-from-rag                  homebot:generate-title
+homebot:get-analytics-summary                   homebot:get-batch-summaries
+homebot:get-config-path                         homebot:get-conversation
+homebot:get-crm-activity                        homebot:get-crm-dashboard
+homebot:get-env                                 homebot:get-generated-image
+homebot:get-mode                                homebot:get-perf-aggregates
+homebot:get-perf-history                        homebot:get-settings
+homebot:get-supervisor-status                   homebot:get-uncensored-mode
+homebot:get-widget-mode                         homebot:grab-browse-content
+homebot:hardware:apply-preset                   homebot:hardware:profile
+homebot:has-permission                          homebot:import-settings
+homebot:improve-prompt                          homebot:install-update
+homebot:license:activate                        homebot:license:deactivate
+homebot:license:status                          homebot:list-all-feeds
+homebot:list-custom-llm-models                  homebot:list-feed-sources
+homebot:list-media-capabilities                 homebot:list-ollama-models
+homebot:list-tools                              homebot:load-automations
+homebot:load-conversations                      homebot:load-quiz-progress
+homebot:mcp-add-server                          homebot:mcp-get-status
+homebot:mcp-list-servers                        homebot:mcp-remove-server
+homebot:mcp-toggle-server                       homebot:media:advance
+homebot:media:ancient-pathways-doctor           homebot:media:ancient-pathways-episodes
+homebot:media:ancient-pathways-get-anchors      homebot:media:ancient-pathways-get-sprite
+homebot:media:ancient-pathways-run              homebot:media:ancient-pathways-save-anchor
+homebot:media:ancient-pathways-showrunner       homebot:media:ancient-pathways-status
+homebot:media:ancient-pathways-suggest-anchors  homebot:media:approve
+homebot:media:create                            homebot:media:delete
+homebot:media:deliver-finished                  homebot:media:export-state
+homebot:media:ffmpeg-setup                      homebot:media:ffmpeg-status
+homebot:media:list                              homebot:media:mark-published
+homebot:media:movie:colab:cancel                homebot:media:movie:colab:list
+homebot:media:movie:colab:retry                 homebot:media:movie:list-projects
+homebot:media:movie:run                         homebot:media:music:list
+homebot:media:music:save-config                 homebot:media:parse-feed
+homebot:media:pick-video                        homebot:media:reject
+homebot:media:run                               homebot:media:series-settings:delete
+homebot:media:series-settings:get               homebot:media:series-settings:list
+homebot:media:series-settings:save              homebot:media:series-settings:segment
+homebot:media:splice-video                      homebot:media:storyboard:breakdown
+homebot:media:storyboard:confirm-paid-frames    homebot:media:storyboard:create
+homebot:media:storyboard:frame-providers        homebot:media:storyboard:generate-frame
+homebot:media:storyboard:generate-script        homebot:media:storyboard:get
+homebot:media:storyboard:list                   homebot:media:storyboard:render
+homebot:media:storyboard:save                   homebot:media:storyboard:save-script
+homebot:media:storyboard:set-frame-provider     homebot:media:storyboard:set-shot-image
+homebot:media:storyboard:set-video-model        homebot:media:trim-clip
+homebot:media:youtube:cancel                    homebot:media:youtube:connect
+homebot:media:youtube:connect-upload            homebot:media:youtube:import
+homebot:media:youtube:refresh                   homebot:media:youtube:remove
+homebot:media:youtube:status                    homebot:media:youtube:upload
+homebot:message                                 homebot:modules:list
+homebot:modules:set-enabled                     homebot:music:generate
+homebot:music:play                              homebot:music:status
+homebot:n8n-test-connection                     homebot:open-browse
+homebot:open-external-url                       homebot:open-file
+homebot:open-web-service                        homebot:packaging:generate
+homebot:parse-document                          homebot:permission-response
+homebot:problem-report:create                   homebot:problem-report:show
+homebot:project-dashboard-get                   homebot:project-dashboard-refresh
+homebot:project-dashboard-save-settings         homebot:pull-model
 homebot:pull-model-stream                       homebot:radio:open
 homebot:radio:start                             homebot:radio:status
 homebot:radio:stop                              homebot:rag-clear

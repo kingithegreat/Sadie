@@ -304,8 +304,20 @@ function scheduleRun(id: string, dir: string, pattern?: string): void {
   (t as any).unref?.();
 }
 
+/**
+ * Last failure written per automation (`sig|message`). Writing the failure
+ * changes automations.json, which the store watcher answers with a resync,
+ * which fails again and writes again — a bad folder used to spin that loop
+ * every ~250ms, rewriting the store forever. Each distinct failure is now
+ * recorded once; the periodic resync still retries quietly.
+ */
+const recordedWatchFailures = new Map<string, string>();
+
 /** Record why a watcher could not arm where the UI already looks. */
-function recordWatchFailure(id: string, message: string): void {
+function recordWatchFailure(id: string, sig: string, message: string): void {
+  const key = `${sig}|${message}`;
+  if (recordedWatchFailures.get(id) === key) return;
+  recordedWatchFailures.set(id, key);
   try {
     const file = automationsFilePath();
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -335,6 +347,9 @@ export function resyncFileWatchTriggers(): void {
   for (const [id, existing] of watchers) {
     if (wanted.get(id) !== existing.sig) stopWatch(id);
   }
+  for (const id of [...recordedWatchFailures.keys()]) {
+    if (!wanted.has(id)) recordedWatchFailures.delete(id);
+  }
 
   for (const [id, sig] of wanted) {
     if (watchers.has(id)) continue;
@@ -348,10 +363,11 @@ export function resyncFileWatchTriggers(): void {
         scheduleRun(id, dir, pattern);
       });
       watchers.set(id, { watcher, sig, dir });
+      recordedWatchFailures.delete(id);
       console.log(`[Scheduler] Watching "${dir}" for automation ${id}${pattern ? ` (${pattern})` : ''}`);
     } catch (e: any) {
       console.warn(`[Scheduler] Could not watch "${dir}" for automation ${id}:`, e?.message || e);
-      recordWatchFailure(id, e?.message || String(e));
+      recordWatchFailure(id, sig, e?.message || String(e));
     }
   }
 }
@@ -392,4 +408,5 @@ export function stopFileWatchTriggers(): void {
   if (storeWatcher) { try { storeWatcher.close(); } catch { /* ignore */ } storeWatcher = null; }
   for (const t of pendingRuns.values()) clearTimeout(t);
   pendingRuns.clear();
+  recordedWatchFailures.clear();
 }

@@ -1,0 +1,37 @@
+HomeBot — Current Plan (SYNTHETIC TEST FIXTURE — not the real doc)
+
+SYNC CHECKPOINT — 10 December 2026 (NZDT):
+* Widget Factory v2 baseline: built locally. P0 Action: Aden to run the hands-on smoke test of Widget Factory and approve the installer.
+* Gizmo Radio: prototype runs locally. Next: wire the playlist API for Gizmo Radio (owner: Commit Cat).
+
+NOW
+- Widget Factory: finish the settings page (owner: Commit Cat)
+- [x] Gizmo Radio logo (done)
+- Gizmo Radio: deploy preview
+
+NEXT:
+- Widget Factory onboarding copy
+1. Sprocket Shop price table — Owner: Anchor Hawk
+
+BLOCKED
+- Sprocket Shop checkout — blocked by Stripe account verification
+- Widget Factory full render cannot start until rig proof passes
+
+| Section | Item | Owner | Blocker |
+| --- | --- | --- | --- |
+| NOW | Gizmo Radio stream health check | Loop Lead | none |
+| BLOCKED | Sprocket Shop domain transfer | Aden | registrar lock |
+| WAITING | Approve the Gizmo Radio name | Aden | |
+
+Waiting on Aden (5 Dec — supersedes older list):
+- Widget Factory: decide on the theme.
+- Publish local-only work? Needs explicit approval.
+
+A plain paragraph after the list ends it and is not a waiting row.
+
+REPO SYNC — 2 December 2026 NZDT: main is green. Waiting on Aden: rights call on old demo tracks. Next step: rebase the Sprocket Shop branch.
+
+---
+## 2026-09-01 NZDT — Old entry
+Next: an ancient task that should be filtered out by age.
+Blocked: an ancient blocker.

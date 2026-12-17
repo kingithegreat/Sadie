@@ -52,17 +52,55 @@ function hasApiKey(): boolean {
   return !!getConnection().apiKey;
 }
 
-async function apiRequest<T = any>(method: 'GET' | 'POST' | 'DELETE', apiPath: string, body?: object): Promise<T> {
+async function apiRequest<T = any>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', apiPath: string, body?: object): Promise<T> {
   const { baseUrl, apiKey } = getConnection();
   if (!apiKey) throw new Error('n8n API key is not configured');
-  const res = await axios.request({
-    method,
-    url: `${baseUrl}/api/v1${apiPath}`,
-    data: body,
-    headers: { 'X-N8N-API-KEY': apiKey, 'Content-Type': 'application/json' },
-    timeout: 30_000,
-  });
-  return res.data as T;
+  try {
+    const res = await axios.request({
+      method,
+      url: `${baseUrl}/api/v1${apiPath}`,
+      data: body,
+      headers: { 'X-N8N-API-KEY': apiKey, 'Content-Type': 'application/json' },
+      timeout: 30_000,
+    });
+    return res.data as T;
+  } catch (err: any) {
+    // An axios error carries the full request config: the API key header and,
+    // for credential calls, the secret field values in `data`. Anything that
+    // logs the raw error (several callers do) would write them to disk. Throw
+    // a plain Error with only the status and n8n's own message instead.
+    throw new N8nApiError(method, apiPath, err);
+  }
+}
+
+/** Secret-free error for a failed n8n REST call. `status` is the HTTP code, if any. */
+export class N8nApiError extends Error {
+  readonly status?: number;
+  constructor(method: string, apiPath: string, cause: any) {
+    const status: number | undefined = cause?.response?.status;
+    const remote = cause?.response?.data?.message;
+    const detail = typeof remote === 'string' && remote
+      ? remote.slice(0, 300)
+      : status ? `HTTP ${status}` : (cause?.code || cause?.message || 'request failed');
+    super(`n8n ${method} ${apiPath.split('?')[0]} failed${status ? ` (HTTP ${status})` : ''}: ${detail}`);
+    this.name = 'N8nApiError';
+    this.status = status;
+  }
+}
+
+/**
+ * Authenticated call to n8n's public REST API using the URL and API key from
+ * HomeBot. Exported for the credential sync (automation-credential-sync.ts).
+ * Errors are always N8nApiError — never the raw axios error.
+ */
+export function n8nApiRequest<T = any>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', apiPath: string, body?: object): Promise<T> {
+  return apiRequest<T>(method, apiPath, body);
+}
+
+/** The n8n base URL and whether an API key is configured (never the key). */
+export function n8nConnectionSummary(): { baseUrl: string; hasApiKey: boolean } {
+  const c = getConnection();
+  return { baseUrl: c.baseUrl, hasApiKey: !!c.apiKey };
 }
 
 // ---- Workflow JSON validation ----
@@ -280,6 +318,13 @@ export async function importWorkflow(workflowJson: object): Promise<string> {
     getWebhookSecret(),
   ).wf;
   workflowJson = guarded as object;
+
+  // Point every node that names a credential at the matching credential from
+  // Automation Center → Credentials, creating or updating it in n8n first, so
+  // the user never has to open n8n to connect one. A workflow that names no
+  // credentials is returned untouched without loading the store.
+  const { wireWorkflowCredentials } = await import('./automation-credential-sync');
+  workflowJson = await wireWorkflowCredentials(workflowJson);
 
   const check = validateWorkflowJson(workflowJson);
   if (!check.ok) throw new Error(`Invalid workflow JSON: ${check.errors.join('; ')}`);
@@ -812,6 +857,35 @@ export async function ensureWebFetchWorkflow(): Promise<void> {
 }
 
 /**
+ * Wait until n8n actually serves a production webhook path.
+ *
+ * On n8n 2.x/3.x, activation returns before the webhook is registered: a call
+ * made straight after deploy got a 404 (seen live on n8n 3.5.8 — registered
+ * ~200ms later). The automation runner reads a 404 as "the webhook is gone"
+ * and clears the deployment, so "create with Deploy to n8n, then Run" threw
+ * the brand-new deployment away.
+ *
+ * The probe deliberately sends NO X-HOMEBOT-Auth header: the Auth Guard (the
+ * first node after every app-deployed webhook) rejects it, so nothing the
+ * workflow does is run. Any answer other than 404 means the path is live.
+ */
+export async function waitForWebhookRegistered(webhookPath: string, timeoutMs = 10_000): Promise<boolean> {
+  const url = `${getConnection().baseUrl}/webhook/${webhookPath.replace(/^\//, '')}`;
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      const res = await axios.post(url, { action: 'registration-probe' }, { timeout: 3000, validateStatus: () => true });
+      if (res.status !== 404) return true;
+    } catch { /* not reachable yet */ }
+    if (Date.now() >= deadline) {
+      console.warn(`[n8n-api] Webhook ${webhookPath} still not registered after ${timeoutMs}ms`);
+      return false;
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}
+
+/**
  * Full flow: generate workflow JSON -> import -> activate -> restart n8n -> return info.
  */
 export async function createAndActivateWorkflow(opts: {
@@ -833,6 +907,7 @@ export async function createAndActivateWorkflow(opts: {
   const id = await importWorkflow(json);
   await activateWorkflow(id);
   if (!hasApiKey()) await restartN8n(); // REST activation registers webhooks live
+  await waitForWebhookRegistered(webhookPath);
 
   return {
     id,

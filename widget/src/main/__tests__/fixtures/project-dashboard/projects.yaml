@@ -1,0 +1,35 @@
+# SYNTHETIC aden-hub registry fixture
+projects:
+  - id: widget-factory
+    name: Widget Factory
+    one_line_goal: "Build widgets: fast"
+    status: active
+    next_step: Ship the settings page
+    owner: Aden
+    repo: https://github.com/example/widget-factory
+    drive_doc: 1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789
+    live_url: https://widget.example.com
+    local_folder: C:\code\widget-factory
+    last_checked: 2026-12-10
+    evidence:
+      - "PR #12 green"
+      - 'screenshot: home.png'
+  - id: gizmo-radio
+    name: Gizmo Radio
+    status: waiting_on_aden
+    next_step: Approve the station name
+    repo: example/gizmo-radio
+    plan_keywords: [Gizmo, Radio]
+  - id: bad entry!
+    name: Broken
+  - name: No Id Here
+    status: active
+  - id: sprocket
+    name: Sprocket Shop
+    status: maybe
+    repo: not a repo
+    live_url: ftp://nope
+    colour: blue
+    blocker: >
+      Stripe account
+      verification

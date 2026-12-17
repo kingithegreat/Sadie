@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react';
 import type { SavedAutomation, UpgradePrompt } from '../../shared/types';
 import { CREATOR_AUTOMATION_TEMPLATES } from '../../shared/automation-templates';
 import { UpgradeModal } from './UpgradeModal';
+import { AutomationCredentials } from './AutomationCredentials';
+import { ProjectDashboard } from './ProjectDashboard';
 
 /** Detects the structured upgrade response a gated IPC handler returns. */
 function gateBlock(result: any): UpgradePrompt | null {
@@ -155,6 +157,9 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext, 
   const [n8nApiReady, setN8nApiReady] = useState(false);
   const [n8nBase, setN8nBase] = useState('http://localhost:5678');
   const [upgradePrompt, setUpgradePrompt] = useState<UpgradePrompt | null>(null);
+  // Credentials live inside HomeBot now — this used to open n8n's own page.
+  const [showCredentials, setShowCredentials] = useState(false);
+  const [showDashboard, setShowDashboard] = useState(false);
   const [isPro, setIsPro] = useState(true); // assume unlocked until status resolves
   const [checkoutUrl, setCheckoutUrl] = useState('homebot://upgrade');
   const [pendingDelete, setPendingDelete] = useState<SavedAutomation | null>(null);
@@ -546,16 +551,26 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext, 
         >
           ↻ Refresh
         </button>
+        <button
+          type="button"
+          className={showCredentials ? 'btn-primary' : 'btn-secondary'}
+          onClick={() => setShowCredentials(v => !v)}
+          aria-pressed={showCredentials}
+          title="Add, edit and test the API keys, logins and n8n API key your automations use — stored encrypted on this PC and created in n8n for you"
+        >
+          🔑 Credentials
+        </button>
+        <button
+          type="button"
+          className={showDashboard ? 'btn-primary' : 'btn-secondary'}
+          onClick={() => setShowDashboard(v => !v)}
+          aria-pressed={showDashboard}
+          title="Project Dashboard: one Refresh shows where every project is up to — GitHub PRs and CI, the Current Plan doc, local git status and live sites — plus what is waiting on you. Read-only."
+        >
+          📊 Projects
+        </button>
         {n8nOnline && (
           <>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => window.electron?.openExternalUrl?.(`${n8nBase}/credentials`)}
-              title="Manage API keys, OAuth tokens, and service credentials in n8n"
-            >
-              🔑 Credentials
-            </button>
             <button
               type="button"
               className="btn-secondary"
@@ -567,6 +582,17 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext, 
           </>
         )}
       </div>
+
+      {showDashboard && <ProjectDashboard />}
+
+      {showCredentials && (
+        <AutomationCredentials
+          onUpgradeRequired={(blocked) => {
+            const prompt = gateBlock(blocked);
+            if (prompt) { setIsPro(false); setUpgradePrompt(withCheckout(prompt, checkoutUrl)); }
+          }}
+        />
+      )}
 
       {isCreating && (
         <div className="automation-create-form">
