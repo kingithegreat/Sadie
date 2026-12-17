@@ -341,28 +341,34 @@ const HeaderModel: React.FC<HeaderModelProps> = ({
  * label out of step with each other, and the emoji in front of each label was
  * the last row of chrome not drawn from the icon set.
  */
-const MODES: { id: AppMode; label: string; icon: IconName; tip: string }[] = [
+const PRIMARY_MODES: { id: AppMode; label: string; icon: IconName; tip: string }[] = [
   { id: 'dashboard', label: 'Home', icon: 'dashboard', tip: 'Overview of what HomeBot can do right now' },
   { id: 'chat', label: 'Chat', icon: 'chat', tip: 'Talk to the AI' },
-  { id: 'code', label: 'Code', icon: 'code', tip: 'Explore, edit and run code in the workspace' },
   { id: 'automation', label: 'Automation', icon: 'tools', tip: 'Build tasks HomeBot can repeat for you' },
+  { id: 'connections', label: 'Connect', icon: 'plug', tip: 'Link Notion, GitHub and other services to HomeBot' },
+];
+
+const MORE_MODES: { id: AppMode; label: string; icon: IconName; tip: string }[] = [
+  { id: 'code', label: 'Code', icon: 'code', tip: 'Explore, edit and run code in the workspace' },
   { id: 'image', label: 'Image', icon: 'image', tip: 'Generate pictures from a description' },
   { id: 'documents', label: 'Docs', icon: 'document', tip: 'Read your files and ask questions about them' },
   { id: 'quiz', label: 'Quiz', icon: 'quiz', tip: 'Practise coding with questions generated for you' },
   { id: 'browser', label: 'Browser', icon: 'globe', tip: 'Browse the web inside HomeBot' },
   { id: 'feeds', label: 'Feeds', icon: 'globe', tip: 'Read and search your news feeds' },
-  { id: 'connections', label: 'Connect', icon: 'plug', tip: 'Link Notion, GitHub and other services to HomeBot' },
   { id: 'modules', label: 'Modules', icon: 'tools', tip: 'Enable or disable optional workspaces and tools' },
 ];
 
 const ModeSwitcher: React.FC<ModeSwitcherProps> = ({ mode, onModeChange, moduleModes = [] }) => {
+  const moreRef = React.useRef<HTMLDetailsElement>(null);
   if (!onModeChange) {
     return null;
   }
 
+  const activeMore = MORE_MODES.find((m) => m.id === mode);
+
   return (
     <div className="mode-switcher">
-      {[...MODES, ...moduleModes].map(({ id, label, icon, tip }) => (
+      {[...PRIMARY_MODES, ...moduleModes].map(({ id, label, icon, tip }) => (
         <Tooltip key={id} content={tip} placement="bottom">
           <button
             className={`mode-btn ${mode === id ? 'active' : ''}`}
@@ -374,6 +380,55 @@ const ModeSwitcher: React.FC<ModeSwitcherProps> = ({ mode, onModeChange, moduleM
           </button>
         </Tooltip>
       ))}
+      <details
+        ref={moreRef}
+        className="mode-more-menu"
+        style={{ position: 'relative', display: 'inline-block' }}
+      >
+        <summary
+          className={`mode-btn ${activeMore ? 'active' : ''}`}
+          style={{ listStyle: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          title="More tools: Code, Image, Docs, Quiz, Browser, Feeds, and Modules"
+        >
+          <span>{activeMore ? `More · ${activeMore.label} ▾` : 'More ▾'}</span>
+        </summary>
+        <div
+          className="mode-more-popover"
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 6px)',
+            right: 0,
+            zIndex: 60,
+            minWidth: 168,
+            padding: 6,
+            borderRadius: 10,
+            background: 'var(--bg-secondary, #202123)',
+            border: '1px solid var(--border-color, rgba(127, 127, 127, 0.28))',
+            boxShadow: '0 10px 28px rgba(0, 0, 0, 0.35)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2,
+          }}
+        >
+          {MORE_MODES.map(({ id, label, icon, tip }) => (
+            <button
+              key={id}
+              type="button"
+              className={`mode-btn ${mode === id ? 'active' : ''}`}
+              title={tip}
+              style={{ width: '100%', justifyContent: 'flex-start' }}
+              onClick={() => {
+                onModeChange(id);
+                if (moreRef.current) moreRef.current.open = false;
+              }}
+              aria-current={mode === id ? 'page' : undefined}
+            >
+              <Icon name={icon} size={15} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      </details>
     </div>
   );
 };

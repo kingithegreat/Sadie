@@ -39,7 +39,7 @@ function makeSnapshot(overrides: Partial<HardwareSnapshot> = {}): HardwareSnapsh
 }
 
 describe('classifyHardwareProfile — all 4 hardware tiers', () => {
-  test('RTX 2050 4 GB VRAM classifies as gpu-balanced-4gb with NVENC, qwen2.5:7b, Cloud Gemini, <=768px SD, and built-in music', () => {
+  test('RTX 2050 4 GB VRAM classifies as gpu-balanced-4gb with NVENC, qwen2.5:3b, Cloud Gemini, <=768px SD, and built-in music', () => {
     const snapshot = makeSnapshot({
       gpu: {
         name: 'NVIDIA GeForce RTX 2050',
@@ -56,14 +56,14 @@ describe('classifyHardwareProfile — all 4 hardware tiers', () => {
     expect(recs.tierLabel).toMatch(/4–7 GB/i);
     expect(recs.videoEncoder.recommended).toBe('nvenc');
     expect(recs.videoEncoder.reason).toMatch(/NVENC/i);
-    expect(recs.chat.localRecommended).toBe('qwen2.5:7b');
+    expect(recs.chat.localRecommended).toBe('qwen2.5:3b');
     expect(recs.chat.cloudRecommended).toMatch(/gemini/i);
     expect(recs.imageGen.recommended).toBe('sd-cpp');
     expect(recs.imageGen.maxLocalDim).toBe(768);
     expect(recs.musicGen.recommended).toBe('builtin');
     expect(recs.suggestedSettingsPatch).toMatchObject({
       hardwareProfile: '4gb',
-      chatModel: 'qwen2.5:7b',
+      chatModel: 'qwen2.5:3b',
       videoEncoderPreference: 'nvenc',
       imageGenMaxLocalDim: 768,
       musicEngineMode: 'builtin',
@@ -352,7 +352,7 @@ describe('hardware-probe parsers and safe settings applicator', () => {
     expect(saved!.theme).toBe('dark');
     expect(saved!.permissions).toEqual({ delete_file: false });
     expect(saved!.hardwareProfile).toBe('4gb');
-    expect(saved!.chatModel).toBe('qwen2.5:7b');
+    expect(saved!.chatModel).toBe('qwen2.5:3b');
     expect(saved!.videoEncoderPreference).toBe('nvenc');
   });
 });

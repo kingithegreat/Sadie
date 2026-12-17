@@ -199,17 +199,18 @@ export function classifyHardwareProfile(snapshot: HardwareSnapshot): HardwareRec
   }
 
   if (tier === 'gpu-balanced-4gb') {
-    const localChat = 'qwen2.5:7b';
+    const localChat = vramMB !== null && vramMB >= 5800 ? 'qwen2.5:7b' : 'qwen2.5:3b';
     const cloudChat = 'gemini-2.5-flash';
     const imageRecommended: 'sd-cpp' | 'cloud' = snapshot.sdCppReady ? 'sd-cpp' : 'cloud';
+    const sizeLabel = localChat === 'qwen2.5:3b' ? '3B' : '7B';
     return {
       tier,
       tierLabel: 'Balanced GPU (4–7 GB VRAM)',
-      summary: `${snapshot.gpu.name} (${vramText}) with ${snapshot.totalRamGB} GB RAM detected — tuned for 7B local chat or Cloud Gemini, hardware-accelerated video when available, 512–768px local SD / cloud images, and the instant built-in music composer. All local and cloud engines remain available anytime.`,
+      summary: `${snapshot.gpu.name} (${vramText}) with ${snapshot.totalRamGB} GB RAM detected — tuned for fast full-VRAM ${sizeLabel} local chat or Cloud Gemini, hardware-accelerated video when available, 512–768px local SD / cloud images, and the instant built-in music composer. All local and cloud engines remain available anytime.`,
       chat: {
         localRecommended: localChat,
         cloudRecommended: cloudChat,
-        note: 'Runs quantized qwen2.5:7b locally with smart memory footprint, or switch to Cloud Gemini for faster long-context reasoning — all local & cloud options remain available.',
+        note: `Runs quantized ${localChat} completely inside VRAM for fast local responses, or switch to Cloud Gemini for longer-context reasoning — all local & cloud options remain available.`,
       },
       videoEncoder,
       imageGen: {
