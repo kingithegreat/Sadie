@@ -1,0 +1,39 @@
+name: HomeBot Remote Android preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/homebot-remote-companion]
+    paths: ['companion/android-app/**', '.github/workflows/homebot-remote-android.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+    defaults:
+      run:
+        working-directory: companion/android-app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm install --no-audit --no-fund
+      - run: npx expo install --fix --npm
+      - run: npx expo prebuild --platform android --no-install
+      - run: cd android && ./gradlew :app:assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homebot-remote-test-only
+          path: companion/android-app/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
