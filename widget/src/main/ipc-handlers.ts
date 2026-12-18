@@ -2661,6 +2661,11 @@ ${buildImproveUserPrompt(draft)}`,
   registerAutomationCredentialHandlers(getCurrentTier);
   // Project Dashboard (read-only GitHub / Drive / local git status; tokens from the store above).
   registerProjectDashboardHandlers();
+  if (process.env.HOMEBOT_REMOTE_ORIGIN && process.env.HOMEBOT_REMOTE_LOGIN) {
+    void import('./companion-desktop').then(({ enableCompanion }) => {
+      enableCompanion(readAutomations, writeAutomations);
+    }).catch(() => dialog.showErrorBox('HomeBot Remote', 'Remote access stayed off. Check your remote settings.'));
+  }
 
   // Feed the n8n layer the URL + API key from Settings, so workflow
   // management authenticates through HomeBot's own configuration (REST API)

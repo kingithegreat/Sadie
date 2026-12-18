@@ -25,7 +25,7 @@ import {
   type MusicEngineStatus,
   type MusicStyleId,
 } from '../shared/music-studio';
-import { listMusicTracks } from './media-music';
+import { listMusicTracks } from './modules/bundled/studio-library';
 
 const SAMPLE_RATE = 44_100;
 
@@ -723,7 +723,7 @@ export function synthesizeTrackWav(opts: {
 
 async function masterWavToMp3(wavPath: string, mp3Path: string): Promise<boolean> {
   try {
-    const { findFfmpeg } = await import('./media-render');
+    const { findFfmpeg } = await import('./ffmpeg-resolver');
     const { findManagedFfmpeg } = await import('./ffmpeg-setup');
     const ffmpeg = await findFfmpeg(findManagedFfmpeg());
     if (!ffmpeg) return false;
