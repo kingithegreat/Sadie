@@ -1442,3 +1442,7 @@ On 21 Nov 2026, all Linux `npm ci` jobs on PR #509 failed because
 CPU ONNX Runtime binaries remain bundled; all nine E2E shards, required contexts,
 tests, retries and timeouts are unchanged. No product code, lockfiles, paid
 providers, or owner-profile changes. Released on merge.
+
+
+## 18 December 2026 — Codex — claude/homebot-remote-companion
+Claim: opt-in companion transport, scoped approvals, Android client and tests. No registry, deployment, billing, rig changes or new automation actions. Keep draft for real device verification. Separate from operator pilot #518.
