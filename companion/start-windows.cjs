@@ -36,10 +36,16 @@ async function main(){
   console.log('Close other HomeBot windows. Private address:',origin,'\nTailscale account:',login);
   console.log('This starts a temporary Tailscale Serve proxy. No Funnel. Quit HomeBot to disconnect.\nChoose your local model or press Enter to cancel.');
   models.forEach((m,i)=>console.log(i+1,m.name));
+  try{
+    console.log('Scan this PC address in HomeBot Mobile or type the HTTPS address above.');
+    require('./qr/node_modules/qrcode-terminal').generate(origin,{small:true});
+  }catch{console.log('QR unavailable. Enter the address by hand.');}
   const ui=readline.createInterface({input:process.stdin,output:process.stdout});
   const index=Number(await ui.question('Model number: '))-1;
-  ui.close();if(!models[index])return;
-  const env={...process.env,HOMEBOT_REMOTE_MODEL:models[index].name,HOMEBOT_REMOTE_LOGIN:login,HOMEBOT_REMOTE_ORIGIN:origin};
+  if(!models[index]){ui.close();return;}
+  const allow=await ui.question('Enable [Mobile n8n] local workflow triggers for this session? These may take external actions. Type YES or press Enter to leave off: ');
+  ui.close();
+  const env={...process.env,HOMEBOT_MOBILE_WORKFLOWS:allow.trim()==='YES'?'1':'0',HOMEBOT_REMOTE_MODEL:models[index].name,HOMEBOT_REMOTE_LOGIN:login,HOMEBOT_REMOTE_ORIGIN:origin};
   delete env.ELECTRON_RUN_AS_NODE;
   const homebot=spawn(electron,['.'],{cwd:widget,env,stdio:'inherit'});
   let proxy;

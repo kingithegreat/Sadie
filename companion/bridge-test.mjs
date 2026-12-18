@@ -6,12 +6,28 @@ import {companionPage} from '../widget/src/main/companion-page.ts';
 import {Script} from 'node:vm';
 new Script(companionPage.split('<script>')[1].split('</script>')[0]);
 const host='pc.sample.ts.net:8443',origin='https://'+host,login='test@example.invalid';
-let assertions=0;
+import {available,dispatchWorkflow} from '../widget/src/main/mobile-routines.ts';
+let assertions=0,workflowCalls=0,drafts=[];
+const local={id:'auto-test',name:'[Mobile n8n] Test',enabled:true,trigger:'manual',instructions:'Check',n8nWebhookUrl:'http://localhost:5678/webhook/test'};
+const visible=(change={},paid=true,enabled=true)=>available([{...local,...change}],paid,enabled);
+check(visible().length===3);
+for(const change of [{enabled:false},{trigger:'schedule'},{name:'[Remote] Not allowed'},...['https://example.org/webhook/test','http://localhost:5678/webhook/../admin','http://localhost:5678/webhook/test?token=1','http://localhost:5678/webhook/%20'].map(n8nWebhookUrl=>({n8nWebhookUrl}))])check(visible(change).length===2);
+check(visible({},false).length===2&&visible({},true,false).length===2);
+const webhook=visible()[2];
+const ack=await dispatchWorkflow(webhook,{'X-HOMEBOT-Auth':'test'},new AbortController().signal,async(url,init)=>{
+ check(url==='http://127.0.0.1:5678/webhook/test'&&init.redirect==='error');
+ check(init.headers['X-HOMEBOT-Auth']==='test'&&JSON.parse(init.body).automation_id==='auto-test');
+ return new Response('private',{status:202});
+});
+check(!ack.includes('private')&&ack.includes('accepted'));
+await assert.rejects(dispatchWorkflow({...webhook,target:'https://example.org'}, {},new AbortController().signal,async()=>{throw Error('network')}),/Invalid local/);
+
 function check(v){assert.ok(v);assertions++}
 async function launch(){
  let clock=1000,code,token='',calls=0,done=0,aborted=false;
  let routine={id:'1',name:'sample',instructions:'Do this'};
  const service=companion({origin,login,page:companionPage,clock:()=>clock,
+   saveDraft:async text=>{drafts.push(text)},workflow:async()=>{workflowCalls++;return 'accepted'},
    showCode:c=>{code=c},routines:()=>routine?[routine]:[],radio:async()=>'On air',projects:async()=>'Repo',
    reply:async(turns,signal)=>{
      calls++;const prompt=turns.at(-1).content;
@@ -65,6 +81,19 @@ for(const test of ['locked','timeout','web','native']){
   check((await post('approve',live)).status===409);check(h.stats().done===1&&h.stats().calls===4);
   await post('projects');check((await state()).projects==='Repo');check((await state()).radio==='On air');
   check((await post('shell')).status===404);
+  h.change(webhook);
+  const ticket=async()=>{check((await post('prepare',{id:webhook.id})).status===200);const p=(await state()).pending;check(!JSON.stringify(p).includes('/webhook/'));return {id:p.id}};
+  const first=await ticket();h.change({...webhook,target:webhook.target+'2'});
+  check((await post('approve',first)).status===409&&workflowCalls===0);
+  const next=await ticket();check((await post('approve',next)).status===202);
+  check((await state()).job.output==='accepted'&&workflowCalls===1);
+  check((await post('approve',next)).status===409&&workflowCalls===1);
+  for(const demo of available([],false,false)){
+    h.change(demo);await post('prepare',{id:demo.id});await post('approve',{id:(await state()).pending.id});
+    check((await state()).job.output==='reply '+demo.instructions);
+  }
+  await post('chat',{text:'code draft test a function'});
+  check((await state()).job.output.includes('Saved for review')&&drafts.length===1);
   await post('logout');check((await post('state')).status===401);
  }finally{h.service.server.close()}
 }

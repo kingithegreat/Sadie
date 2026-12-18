@@ -2,7 +2,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
-type Routine = {id:string; name:string; instructions:string};
+import type {MobileRoutine as Routine} from './mobile-routines';
 type Job = {id:string;name:string;status:'running'|'completed'|'failed'|'stopped';output:string};
 type Turn = {role:'user'|'assistant';content:string};
 export interface RemoteOptions {
@@ -15,6 +15,9 @@ export interface RemoteOptions {
   projects:()=>Promise<string>;
   showCode:(code:string)=>void;
   done?:(routine:Routine, job:Job)=>void;
+  workflow?:(routine:Routine,signal:AbortSignal)=>Promise<string>;
+  plan?:()=>string;
+  saveDraft?:(text:string)=>Promise<void>;
   clock?:()=>number;
 }
 const random=()=>randomBytes(32).toString('hex');
@@ -35,7 +38,7 @@ export function companion(options:RemoteOptions){
   let projects='Tap refresh to read the desktop project dashboard.';
   let projectAt=-Infinity, radioAt=-Infinity, radio='Checking station…';
   function stop(){
-    if(job?.status==='running'){job.status='stopped';job.output='Stopped on request.';}
+    if(job?.status==='running'){job.status='stopped';job.output=job.name.startsWith('[Mobile n8n] ')?'Stopped waiting. Check n8n before retrying. The workflow may still run.':'Stopped on request.';}
     controller?.abort(); controller=undefined;
     clearTimeout(timer);
   }
@@ -43,6 +46,8 @@ export function companion(options:RemoteOptions){
     stop();token='';code='';pending=null;history=[];job=null;expires=0;
   }
   function begin(text:string,routine?:Routine){
+    const draft=!routine&&options.saveDraft&&/^code draft\s+/i.test(text);
+    if(draft)text='Draft a code change for human review. Include a test and any assumptions. Do not claim to have modified files. Request: '+text.slice(11);
     const work:Job={id:random(),name:routine?.name||'HomeBot chat',status:'running',output:''};
     job=work;
     const control=new AbortController(); controller=control;
@@ -54,11 +59,20 @@ export function companion(options:RemoteOptions){
       if(!routine&&status==='completed')history=[...turns,{role:'assistant' as const,content:work.output}].slice(-8);
       if(routine)options.done?.(routine,{...work});
     }
-    timer=setTimeout(()=>{control.abort();finish('failed','Model timed out.');},120000);
-    void Promise.resolve().then(()=>options.reply(turns,control.signal)).then(result=>{
+    timer=setTimeout(()=>{control.abort();finish('failed',routine?.target?'Timed out. Check n8n before retrying.':'Model timed out.');},120000);
+    void Promise.resolve().then(()=>{
+      if(!routine?.target)return options.reply(turns,control.signal);
+      if(!options.workflow)throw Error('Disabled');
+      return options.workflow(routine,control.signal);
+    }).then(async result=>{
+      if(work.status!=='running'||work!==job)return;
       if(!result.trim())throw Error('blank');
+      if(draft&&options.saveDraft){
+        try{await options.saveDraft(result.slice(0,12000));result='Saved for review in HomeBot Mobile Drafts on the PC. No code was executed.\n'+result;}
+        catch{result='Could not save to PC. Draft follows.\n'+result;}
+      }
       finish('completed',result.trim());
-    }).catch(()=>finish('failed','No usable local model response. Check Ollama and the selected model on the PC.'));
+    }).catch(()=>finish('failed',routine?.target?'Workflow status unknown. Check n8n before retrying.':'No usable local model response. Check Ollama and the selected model on the PC.'));
   }
   async function handle(req:IncomingMessage,res:ServerResponse){
     const headers=req.headers;
@@ -103,8 +117,8 @@ export function companion(options:RemoteOptions){
           radioAt=now();
           void options.radio().then(s=>{radio=s;}).catch(()=>{radio='Station unavailable';});
         }
-        return send(200,{routines:options.routines().map(r=>({id:r.id,name:r.name})),radio,projects,job,
-          pending:pending?{id:pending.ticket,name:pending.name,instructions:pending.instructions}:null});
+        return send(200,{plan:options.plan?.(),routines:options.routines().map(r=>({id:r.id,name:r.name})),radio,projects,job,
+          pending:pending?{id:pending.ticket,name:pending.name,instructions:(pending.target?'This triggers a local n8n webhook. It can take external actions. Stopping only ends the wait.\n':'')+pending.instructions}:null});
       }
       case '/api/projects': {
         if(now()-projectAt<30000)return send(429);
@@ -131,7 +145,7 @@ export function companion(options:RemoteOptions){
         const decision=pending;pending=null;
         if(req.url==='/api/reject')return send(200);
         const r=options.routines().find(x=>x.id===decision.id);
-        if(!r||r.name!==decision.name||r.instructions!==decision.instructions)return send(409);
+        if(!r||r.target!==decision.target||r.name!==decision.name||r.instructions!==decision.instructions)return send(409);
         begin(r.instructions,r);return send(202);
       }
       default:return send(404);
