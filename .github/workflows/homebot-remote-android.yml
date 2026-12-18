@@ -1,8 +1,8 @@
 name: HomeBot Remote Android preview
 on:
   workflow_dispatch:
-  push:
-    branches: [claude/homebot-remote-companion]
+  pull_request:
+    branches: [main]
     paths: ['companion/android-app/**', '.github/workflows/homebot-remote-android.yml']
 permissions:
   contents: read
