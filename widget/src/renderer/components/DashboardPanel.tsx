@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { ConversationStore, QuizProgress, StoredConversation, Settings } from '../../shared/types';
 import '../styles/dashboard-panel.css';
 import CapabilityReport from './CapabilityReport';
+import ProjectOrchestratorCard from './ProjectOrchestratorCard';
 import { isAppMode, type AppMode } from '../../shared/modes';
 
 interface DashboardPanelProps {
@@ -230,6 +231,8 @@ const DashboardPanel: React.FC<DashboardPanelProps> = ({ onModeChange, onNewConv
       </section>
 
       {navigationError && <p className="dashboard-error-text" role="alert">{navigationError}</p>}
+
+      <ProjectOrchestratorCard onModeChange={onModeChange} />
 
       <details className="dashboard-details">
         <summary>Explore workspaces</summary>

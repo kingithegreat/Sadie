@@ -1466,6 +1466,38 @@ export interface ElectronAPI {
     };
     error?: string;
   }>;
+
+  // Multi-Project Orchestrator (aden-hub/projects.yaml)
+  projectsSnapshot?: (opts?: { probeHealth?: boolean }) => Promise<{
+    ok: boolean;
+    snapshot?: import('./project-orchestrator').ProjectOrchestratorSnapshot;
+    error?: string;
+  }>;
+  projectsUpdate?: (args: {
+    query: string;
+    patch: import('./project-orchestrator').ProjectUpdatePatch;
+  }) => Promise<{
+    ok: boolean;
+    project?: import('./project-orchestrator').ProjectRecord;
+    error?: string;
+  }>;
+  projectsAdd?: (
+    input: Partial<import('./project-orchestrator').ProjectRecord> & { id: string; name: string },
+  ) => Promise<{
+    ok: boolean;
+    project?: import('./project-orchestrator').ProjectRecord;
+    error?: string;
+  }>;
+  projectsDispatch?: (args: {
+    action: import('./project-orchestrator').ProjectOrchestratorAction;
+    project?: string;
+  }) => Promise<import('./project-orchestrator').ProjectActionResult>;
+  projectsBriefing?: () => Promise<{
+    ok: boolean;
+    snapshot?: import('./project-orchestrator').ProjectOrchestratorSnapshot;
+    briefing?: string;
+    error?: string;
+  }>;
 }
 
 // ── Quiz Types ──────────────────────────────────────────────────────────────
