@@ -1,0 +1,26 @@
+.hbdesk{background:#f3f5f6;color:#17283d;border-radius:18px;padding:clamp(12px,3vw,32px);text-align:left;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere;color-scheme:light;max-width:1140px;margin:auto;container-type:inline-size}
+.hbdesk *{box-sizing:border-box}
+.hbdesk .hb-top,.hbdesk .hb-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.hbdesk .hb-top{justify-content:space-between;color:#155c55}
+.hbdesk .hb-top span{font-size:11px;letter-spacing:1.3px;background:#d7ece4;border-radius:20px;padding:5px 12px;font-weight:700}
+.hbdesk h2,.hbdesk h3{color:#17283d;margin:12px 0 4px;line-height:1.15;letter-spacing:-.035em}
+.hbdesk h2{font-size:clamp(25px,4vw,38px)}
+.hbdesk h3{font-size:22px;margin:0 0 12px}
+.hbdesk p{color:#41556a;margin:6px 0 15px;font-size:14px}
+.hbdesk .hb-notice{color:#914516;font-weight:600}
+.hbdesk .hb-metrics,.hbdesk .hb-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.hbdesk .hb-metrics{grid-template-columns:repeat(4,1fr);background:#152c42;color:white;padding:19px;border-radius:14px}
+.hbdesk .hb-metrics b{font-size:29px;display:block;line-height:1.2}
+.hbdesk .hb-metrics span{color:#c5e3ea;font-size:13px}
+.hbdesk .hb-card{border:1px solid #dbe1e3;padding:18px;border-radius:14px;background:white;min-width:0}
+.hbdesk label{display:block;color:#354b60;font-size:13px;font-weight:650;margin-bottom:12px}
+.hbdesk input:not([type=checkbox]),.hbdesk textarea,.hbdesk select,.hbdesk pre{display:block;max-width:100%;width:100%;font:14px/1.5 system-ui,sans-serif;border:1px solid #c4ced5;border-radius:9px;background:#f9fbfc;color:#142c40;padding:10px;margin:5px 0 10px}
+.hbdesk textarea{resize:vertical}
+.hbdesk select[hidden]{display:none}
+.hbdesk pre{white-space:pre-wrap;overflow:auto;max-height:340px;background:#edf7f1;border:none;padding:16px;margin:14px 0}
+.hbdesk button{font:600 14px system-ui,sans-serif;cursor:pointer;background:#e7eef1;color:#173b47;border:none;padding:11px 13px;border-radius:9px;margin:2px 2px 2px 0}
+.hbdesk button.hb-primary{background:#116459;color:white}
+.hbdesk button:hover{filter:brightness(.93)}
+.hbdesk details{margin-top:16px;border-top:1px solid #dbe1e3;padding-top:12px}
+.hbdesk summary{cursor:pointer;color:#165b57;font-weight:650;margin-bottom:10px}
+@container(max-width:700px){.hbdesk .hb-layout{grid-template-columns:1fr}.hbdesk .hb-metrics{grid-template-columns:repeat(2,1fr)}.hbdesk .hb-card{padding:13px}.hbdesk input,.hbdesk textarea,.hbdesk select{font-size:16px}}

@@ -1442,3 +1442,7 @@ On 21 Nov 2026, all Linux `npm ci` jobs on PR #509 failed because
 CPU ONNX Runtime binaries remain bundled; all nine E2E shards, required contexts,
 tests, retries and timeouts are unchanged. No product code, lockfiles, paid
 providers, or owner-profile changes. Released on merge.
+
+
+## 18 December 2026 — Codex — claude/automation-operator-pilot
+Automation Center manual demo templates, routing, empty output handling, opt-in n8n and a local operator dashboard with draft-only business and creator workflows. No project registry changes (see #515), live sends, credentials, billing, rig assets or release changes. Claim limited to this branch until handoff.

@@ -2255,6 +2255,7 @@ ${buildImproveUserPrompt(draft)}`,
       scheduleMinutes: data.trigger === 'schedule' ? (data.scheduleMinutes || 60) : undefined,
       watchPath: data.trigger === 'file' ? (data.watchPath || undefined) : undefined,
       watchPattern: data.trigger === 'file' ? (data.watchPattern || undefined) : undefined,
+      allowN8nAutoDeploy: data.deployToN8n === true,
       enabled: true,
       createdAt: new Date().toISOString(),
     };
@@ -2263,7 +2264,7 @@ ${buildImproveUserPrompt(draft)}`,
 
     if (data.n8nWebhookUrl?.trim()) {
       automation.n8nWebhookUrl = data.n8nWebhookUrl.trim();
-    } else if (data.deployToN8n) {
+    } else if (data.deployToN8n === true) {
       try {
         console.log('[Automation] Deploying n8n workflow for:', data.name);
         const wf = await createAndActivateWorkflow({
@@ -2377,7 +2378,7 @@ ${buildImproveUserPrompt(draft)}`,
     // (or explicitly linked a webhook). Local automations without an n8n API key
     // should run cleanly on HomeBot's local/cloud AI engine without failing on
     // missing Docker CLI or prepending a misleading "n8n not reachable" warning.
-    if (!auto.n8nWebhookUrl) {
+    if (!auto.n8nWebhookUrl && auto.allowN8nAutoDeploy !== false) {
       const settings = getSettings();
       const hasN8nApiKey = Boolean((settings as any).n8nApiKey?.trim());
       if (hasN8nApiKey) {
@@ -2543,7 +2544,8 @@ ${buildImproveUserPrompt(draft)}`,
               roundTrip.onToolCall,
             )).catch(roundTrip.onError);
           });
-          resultText = raw.trim() || 'Automation completed but produced no output.';
+          resultText = raw.trim();
+          if (!resultText) { errored = true; resultText = 'Cloud model returned no output.'; }
           console.log('[Automation] Cloud LLM succeeded, result length:', resultText.length);
         } catch (err: any) {
           const errDetail = err?.response?.data ? JSON.stringify(err.response.data).slice(0, 500) : err?.message;
@@ -2584,11 +2586,11 @@ ${buildImproveUserPrompt(draft)}`,
               }, { timeout: 120_000 });
 
               const msg = ollamaRes.data?.message;
-              if (!msg) { resultText = 'No response from model'; break; }
+              if (!msg) { errored = true; resultText = 'No response from model'; break; }
 
               const toolCalls = msg.tool_calls;
               if (!toolCalls || toolCalls.length === 0) {
-                resultText = msg.content || 'Done.';
+                resultText = typeof msg.content === 'string' ? msg.content.trim() : '';
                 break;
               }
 
@@ -2624,7 +2626,7 @@ ${buildImproveUserPrompt(draft)}`,
       }
     }
 
-    if (!resultText) resultText = 'Automation completed but produced no output.';
+    if (!resultText.trim()) { errored = true; resultText = 'Automation completed but produced no output.'; }
 
     // Prepend rather than append: the reason a run behaved differently belongs
     // above the output, not after a wall of it.

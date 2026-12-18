@@ -19,7 +19,7 @@ import {
   generateMusicTrack,
   resolveMusicLibraryDir,
 } from '../music-engine';
-import { listMusicTracks } from '../media-music';
+import { listMusicTracks } from '../modules/bundled/studio-library';
 import { MUSIC_STYLE_PRESETS } from '../../shared/music-studio';
 
 const STYLE_ENUM = MUSIC_STYLE_PRESETS.map((p) => p.id);
