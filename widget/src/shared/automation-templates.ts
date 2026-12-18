@@ -16,6 +16,18 @@ export interface CreatorAutomationTemplate {
 
 export const CREATOR_AUTOMATION_TEMPLATES: CreatorAutomationTemplate[] = [
   {
+    id: 'manual-demo-1', icon: '📋', name: 'Quote Rescue Demo',
+    description: 'Fictional quotes • draft only',
+    instructions: "Use only this fictional sample. Q1 unpaid NZ$240 age 4 days. Q2 paid NZ$500 age 8 days. Q3 unpaid NZ$180 age 3 days. Q4 unpaid NZ$90 age 1 day. Select unpaid quotes at least 3 days old. Return IDs, total NZD and one friendly follow-up draft. No tools or sending.",
+    trigger: 'manual', category: 'productivity',
+  },
+  {
+    id: 'manual-demo-2', icon: '🎧', name: 'Nuvu Intake Demo',
+    description: 'Fictional intake • human review only',
+    instructions: "Use only this fictional sample. A has documented airplay permission and a complete owner record. B lacks permission. C lacks an owner record. Require both fields to enter human review. Return each ID with REVIEW or HOLD and the missing item. No tools or playback. Never approve or publish.",
+    trigger: 'manual', category: 'studio',
+  },
+  {
     id: 'creator-daily-viral-clip-scout',
     icon: '\u{1F3AC}',
     name: 'Daily Viral Clip Scout',

@@ -3,6 +3,7 @@ import type { SavedAutomation, UpgradePrompt } from '../../shared/types';
 import { CREATOR_AUTOMATION_TEMPLATES } from '../../shared/automation-templates';
 import { UpgradeModal } from './UpgradeModal';
 import { AutomationCredentials } from './AutomationCredentials';
+import '../operator/desk.css';
 import { ProjectDashboard } from './ProjectDashboard';
 
 /** Detects the structured upgrade response a gated IPC handler returns. */
@@ -24,6 +25,7 @@ const EXAMPLE_AUTOMATIONS = [
 ];
 
 interface AutomationTemplate {
+  id?: string;
   icon: string;
   name: string;
   description: string;
@@ -159,6 +161,24 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext, 
   const [upgradePrompt, setUpgradePrompt] = useState<UpgradePrompt | null>(null);
   // Credentials live inside HomeBot now — this used to open n8n's own page.
   const [showCredentials, setShowCredentials] = useState(false);
+  const [showOperator, setShowOperator] = useState(false);
+  const operatorHost = React.useRef<HTMLDivElement>(null);
+  const operatorData = React.useRef({ automations, onStartGuidedChat });
+  useEffect(() => {
+    operatorData.current = { automations, onStartGuidedChat };
+    operatorHost.current?.dispatchEvent(new CustomEvent('operator-refresh', { detail: automations }));
+  }, [automations, onStartGuidedChat]);
+  useEffect(() => {
+    const host = operatorHost.current;
+    if (!host || !showOperator || host.childElementCount) return;
+    let cancelled = false;
+    void import('../operator/mount').then(({ mountDesk }) => {
+      if (!cancelled) mountDesk(host, operatorData.current.automations,
+        operatorData.current.onStartGuidedChat ? prompt => operatorData.current.onStartGuidedChat?.(prompt) : undefined);
+    }).catch(() => { if (!cancelled) host.textContent = 'Operator desk unavailable. Reopen Automation Center.'; });
+    return () => { cancelled = true; };
+  }, [showOperator]);
+
   const [showDashboard, setShowDashboard] = useState(false);
   const [isPro, setIsPro] = useState(true); // assume unlocked until status resolves
   const [checkoutUrl, setCheckoutUrl] = useState('homebot://upgrade');
@@ -441,7 +461,7 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext, 
     if (tpl.scheduleMinutes) setFormSchedule(tpl.scheduleMinutes);
     // Only default to n8n auto-deploy when n8n is online AND its API key is ready;
     // otherwise local HomeBot AI runs immediately with zero setup errors.
-    setFormUseN8n(n8nOnline && n8nApiReady);
+    setFormUseN8n(!tpl.id?.startsWith('manual-demo-') && n8nOnline && n8nApiReady);
     setFormN8nUrl('');
     setIsCreating(true);
   }, [n8nOnline, n8nApiReady]);
@@ -452,7 +472,7 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext, 
         <h1>Automation Center</h1>
         <p>Automate everyday tasks in plain English — build one here or talk it through in Chat</p>
         <div className="automation-engine-strip" role="status" aria-label="Automation engine status">
-          <span className="engine-pill engine-pill--ready">● HomeBot AI: Ready</span>
+          <span className="engine-pill engine-pill--info">HomeBot AI • Verify with a test run</span>
           {n8nOnline ? (
             <span className={`engine-pill ${n8nApiReady ? 'engine-pill--ready' : 'engine-pill--info'}`}>
               {n8nApiReady
@@ -583,6 +603,11 @@ export const AutomationCenter: React.FC<AutomationCenterProps> = ({ navContext, 
         )}
       </div>
 
+      <button type="button" className="btn-secondary" aria-expanded={showOperator}
+        onClick={() => setShowOperator(current => !current)}>
+        {showOperator ? 'Hide operator desk' : 'Open operator desk'}
+      </button>
+      <div ref={operatorHost} hidden={!showOperator} />
       {showDashboard && <ProjectDashboard />}
 
       {showCredentials && (

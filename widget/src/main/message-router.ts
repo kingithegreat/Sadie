@@ -1972,6 +1972,11 @@ export function detectToolCategories(message: string): string[] {
   if (/\b(plan|steps|how\s+do|how\s+should)\b/.test(m)) cats.add('utility');
   if (/\b(notification|notify|alert)\b/.test(m)) cats.add('system');
 
+  // Keep the builder tools for explicit requests even when sample data spans categories.
+  if (cats.size > 3 && /\b(build|create|make|set\s*up)\b.{0,40}\b(automation|workflow|routine)\b/.test(m)) {
+    return ['utility', 'system'];
+  }
+
   // When nothing matched or too many categories, return empty so the caller
   // falls back to the core tool set instead of sending all 80+ tools.
   // Exception: explicit Google Drive requests often combine verbs like "read",

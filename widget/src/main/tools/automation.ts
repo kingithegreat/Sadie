@@ -46,6 +46,7 @@ interface StoredAutomation {
   watchPattern?: string;
   n8nWebhookUrl?: string;
   n8nWorkflowId?: string;
+  allowN8nAutoDeploy?: boolean;
   enabled: boolean;
   lastRun?: string;
   lastResult?: string;
@@ -475,6 +476,7 @@ export const createAutomationHandler: ToolHandler = async (args): Promise<ToolRe
       scheduleMinutes,
       watchPath,
       watchPattern,
+      allowN8nAutoDeploy: args.deploy_to_n8n === true,
       enabled: true,
       createdAt: new Date().toISOString(),
     };
@@ -483,7 +485,7 @@ export const createAutomationHandler: ToolHandler = async (args): Promise<ToolRe
     // "Deploy to n8n" checkbox). Failure is non-fatal — the automation is
     // still created and will run via local tools.
     let n8nWarning: string | undefined;
-    if (args.deploy_to_n8n) {
+    if (args.deploy_to_n8n === true) {
       try {
         const wf = await createAndActivateWorkflow({ automationName: name, instructions });
         automation.n8nWebhookUrl = wf.webhookUrl;
