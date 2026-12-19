@@ -341,15 +341,12 @@ const HeaderModel: React.FC<HeaderModelProps> = ({
  * label out of step with each other, and the emoji in front of each label was
  * the last row of chrome not drawn from the icon set.
  */
-const PRIMARY_MODES: { id: AppMode; label: string; icon: IconName; tip: string }[] = [
-  { id: 'dashboard', label: 'Home', icon: 'dashboard', tip: 'Overview of what HomeBot can do right now' },
-  { id: 'chat', label: 'Chat', icon: 'chat', tip: 'Talk to the AI' },
-  { id: 'automation', label: 'Automation', icon: 'tools', tip: 'Build tasks HomeBot can repeat for you' },
-  { id: 'connections', label: 'Connect', icon: 'plug', tip: 'Link Notion, GitHub and other services to HomeBot' },
-];
-
-const MORE_MODES: { id: AppMode; label: string; icon: IconName; tip: string }[] = [
-  { id: 'code', label: 'Code', icon: 'code', tip: 'Explore, edit and run code in the workspace' },
+const MODES: { id: AppMode; label: string; icon: IconName; tip: string; primary?: boolean }[] = [
+  { id: 'dashboard', label: 'Home', icon: 'dashboard', tip: 'Overview of what HomeBot can do right now', primary: true },
+  { id: 'chat', label: 'Chat', icon: 'chat', tip: 'Talk to the AI', primary: true },
+  { id: 'code', label: 'Code', icon: 'code', tip: 'Explore, edit and run code in the workspace', primary: true },
+  { id: 'automation', label: 'Automation', icon: 'tools', tip: 'Build tasks HomeBot can repeat for you', primary: true },
+  { id: 'connections', label: 'Connect', icon: 'plug', tip: 'Link Notion, GitHub and other services to HomeBot', primary: true },
   { id: 'image', label: 'Image', icon: 'image', tip: 'Generate pictures from a description' },
   { id: 'documents', label: 'Docs', icon: 'document', tip: 'Read your files and ask questions about them' },
   { id: 'quiz', label: 'Quiz', icon: 'quiz', tip: 'Practise coding with questions generated for you' },
@@ -357,6 +354,9 @@ const MORE_MODES: { id: AppMode; label: string; icon: IconName; tip: string }[] 
   { id: 'feeds', label: 'Feeds', icon: 'globe', tip: 'Read and search your news feeds' },
   { id: 'modules', label: 'Modules', icon: 'tools', tip: 'Enable or disable optional workspaces and tools' },
 ];
+
+const PRIMARY_MODES = MODES.filter((m) => m.primary);
+const MORE_MODES = MODES.filter((m) => !m.primary);
 
 const ModeSwitcher: React.FC<ModeSwitcherProps> = ({ mode, onModeChange, moduleModes = [] }) => {
   const moreRef = React.useRef<HTMLDetailsElement>(null);
