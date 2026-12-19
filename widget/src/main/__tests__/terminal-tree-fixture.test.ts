@@ -27,12 +27,12 @@ test('the actual window clamp restores the old oversized request on a 1024 displ
   const source = ts.transpileModule(actualClamp.getText(parsed) + '\nkeepWindowOnScreen(window);', { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   new Script(source).runInNewContext({ window, screen: { getDisplayMatching: () => ({ workArea: before.workArea }) },
     setTimeout: (callback: () => void, milliseconds: number) => { timer = callback; delay = milliseconds; return 1; }, clearTimeout: () => {}, safeCatch: (error: unknown) => { throw error; } });
-  bounds = { ...bounds, width: 1750, height: 1050 }; callbacks.get('resize')!(); expect(delay).toBe(220); timer!();
+  bounds = { ...bounds, x: -2000, width: 1750, height: 1050 }; callbacks.get('resized')!(); expect(delay).toBe(400); timer!();
   expect(bounds).toEqual(before.bounds);
   expect(terminalViewportResizeApplied(before, { ...before.bounds, width: 1750, height: 1050 }, before)).toBe(false);
   const requested = chooseTerminalViewportBounds(before);
   expect(requested.width).toBeGreaterThanOrEqual(before.minimumSize[0]); expect(requested.width).toBeLessThan(before.bounds.width);
-  bounds = requested; callbacks.get('resize')!(); timer!(); expect(bounds).toEqual(requested);
+  bounds = requested; callbacks.get('resized')!(); timer!(); expect(bounds).toEqual(requested);
 });
 
 test('measured resize planning honors minimum size, display offsets and normalized window state', () => {

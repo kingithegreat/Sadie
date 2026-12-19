@@ -36,6 +36,9 @@ test('a missing watch folder is recorded once, not rewritten in a loop', async (
     id: 'auto-missing', name: 'Missing folder', instructions: 'x', trigger: 'file', enabled: true,
     watchPath: path.join(mockUserDataDir, 'does-not-exist'),
   }], null, 2));
+  // Backdate initial mtime so Windows NTFS coarse timestamp resolution still observes the first write.
+  const past = new Date(Date.now() - 2000);
+  fs.utimesSync(STORE, past, past);
   // Count distinct rewrites by sampling the file's mtime (fs exports cannot
   // be spied on under this Node).
   const mtimes = new Set<number>();

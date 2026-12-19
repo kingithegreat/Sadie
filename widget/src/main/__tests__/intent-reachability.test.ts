@@ -143,6 +143,14 @@ const CASES: Array<{ prompt: string; needsOneOf: string[] }> = [
   // Web.
   { prompt: 'search the web for the latest on the election',
     needsOneOf: ['web_search'] },
+
+  // Clips, Google Drive, Music.
+  { prompt: 'find highlight clips from my latest video for youtube shorts',
+    needsOneOf: ['clip_detect_highlights', 'clip_create_short', 'clip_list_exports'] },
+  { prompt: 'search my google drive for the episode script',
+    needsOneOf: ['gdrive_search', 'gdrive_list_folder', 'gdrive_read_file'] },
+  { prompt: 'generate a lo-fi chill background music track',
+    needsOneOf: ['music_generate', 'music_list_library'] },
 ];
 
 /**

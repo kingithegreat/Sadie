@@ -190,7 +190,13 @@ describe('root', () => {
 });
 
 test('native-approved outside-home projects support safe file, search, recovery and task paths', async () => {
-  const outside = fs.mkdtempSync(path.join(path.dirname(HOME), 'hb-approved-workspace-'));
+  let outside: string;
+  try {
+    outside = fs.mkdtempSync(path.join(path.dirname(HOME), 'hb-approved-workspace-'));
+  } catch {
+    const publicBase = process.env.PUBLIC || os.tmpdir();
+    outside = fs.mkdtempSync(path.join(publicBase, 'hb-approved-workspace-'));
+  }
   const file = path.join(outside, 'source.txt');
   fs.writeFileSync(file, '\uFEFFhello\r\n');
   try {

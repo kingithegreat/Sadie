@@ -1988,6 +1988,11 @@ export function detectToolCategories(message: string): string[] {
     if (cats.has('filesystem')) prioritised.push('filesystem');
     return prioritised;
   }
+  if (cats.size > 3 && /\b(automat(e|ion|ions|ed)|workflow|workflows|n8n|recurring|every (morning|day|hour|week)|daily|routine)\b/.test(m)) {
+    const prioritised = ['utility'];
+    if (cats.has('system')) prioritised.push('system');
+    return prioritised;
+  }
   if (cats.size === 0 || cats.size > 3) return [];
   return Array.from(cats);
 }

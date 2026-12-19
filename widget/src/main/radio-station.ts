@@ -14,6 +14,7 @@
 
 import * as fs from 'fs';
 import * as http from 'http';
+import { getSettings } from './config-manager';
 import * as os from 'os';
 import * as path from 'path';
 import { createRequire } from 'module';
@@ -97,8 +98,6 @@ export function resolveRadioDir(overrideDir?: string): string {
   const envDir = String(process.env.STREETLIGHT_RADIO_DIR || '').trim();
   if (envDir) return path.resolve(envDir);
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { getSettings } = require('./config-manager');
     const configured = String(getSettings()?.radioStationDir || '').trim();
     if (configured) return path.resolve(configured);
   } catch {
