@@ -60,6 +60,7 @@ import {
 import CapabilityReport from './CapabilityReport';
 import HardwareAdvisorCard from './HardwareAdvisorCard';
 import ClipStudioCard from './ClipStudioCard';
+import NbaStudioCard from './NbaStudioCard';
 import YouTubePackagingCard from './YouTubePackagingCard';
 import { resolveCloudLLM } from '../../shared/cloud-llm';
 import type { ColabQueueJobView, RadioStationStatus } from '../../shared/types';
@@ -277,6 +278,7 @@ export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext, 
   const [jobs, setJobs] = useState<MediaJob[]>([]);
   // Workspace Mode: 'director' | 'timeline' | 'stage' | 'router' | 'ap' | 'storyboard' | 'diagnostics'
   const [activeWorkspace, setActiveWorkspace] = useState<'director' | 'timeline' | 'stage' | 'router' | 'ap' | 'storyboard' | 'diagnostics'>('director');
+  const [clipDeckTab, setClipDeckTab] = useState<'nba' | 'clips'>('nba');
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const newVideoTitle = useRef<HTMLInputElement>(null);
   const creatingVideo = useRef(false);
@@ -7113,9 +7115,51 @@ ${shots.map((s, idx) => `
           {/* Streetlight Live Radio Station (launch, monitor, or embed full station app) */}
           {renderStreetlightRadioCard(false)}
 
-          {/* Viral Clip Studio — Transformative 9:16 Highlights & Batch Shorts */}
+          {/* Hardwood Breakdown NBA 3D Studio & Viral Clip Studio Deck */}
           <div style={{ marginTop: 12 }}>
-            <ClipStudioCard />
+            <div
+              role="tablist"
+              aria-label="Clip & NBA Studio Deck"
+              style={{
+                display: 'inline-flex',
+                gap: 6,
+                padding: 4,
+                borderRadius: 9,
+                background: 'rgba(15, 23, 42, 0.62)',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                marginBottom: 4,
+              }}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={clipDeckTab === 'nba'}
+                className={`ms-btn ${clipDeckTab === 'nba' ? 'ms-btn--primary' : ''}`}
+                style={{
+                  padding: '4px 11px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                }}
+                onClick={() => setClipDeckTab('nba')}
+              >
+                🏀 Hardwood Breakdown NBA Studio
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={clipDeckTab === 'clips'}
+                className={`ms-btn ${clipDeckTab === 'clips' ? 'ms-btn--primary' : ''}`}
+                style={{
+                  padding: '4px 11px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                }}
+                onClick={() => setClipDeckTab('clips')}
+              >
+                🎬 Viral Clip Studio
+              </button>
+            </div>
+            {clipDeckTab === 'nba' ? <NbaStudioCard /> : <ClipStudioCard />}
           </div>
 
           {/* One-Click YouTube Packaging & Thumbnail Studio */}
