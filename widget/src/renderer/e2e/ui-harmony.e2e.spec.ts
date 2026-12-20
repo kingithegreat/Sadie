@@ -44,6 +44,9 @@ async function checkStudioPalette(page: Page) {
 test('theme remains coherent across reachable chat, settings and Studio', async ({}, testInfo) => {
   test.setTimeout(120_000);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'homebot-ui-harmony-'));
+  // These UI scenarios do not need external MCP processes on startup.
+  fs.mkdirSync(path.join(profile, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(profile, 'config', 'mcp-servers.json'), JSON.stringify({ servers: [] }));
   const { app, page } = await launchElectronApp({ HOMEBOT_E2E: '1', NODE_ENV: 'test' }, profile);
   try {
     await dismissFirstRun(page);
