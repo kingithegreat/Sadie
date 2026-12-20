@@ -13,9 +13,9 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { findFfmpeg } from './ffmpeg-resolver';
+import { drawtextFontOption, findFfmpeg } from './ffmpeg-resolver';
 import { findManagedFfmpeg } from './ffmpeg-setup';
-import { inspectRender } from './media-qa';
+import { inspectRender } from './modules/bundled/studio-inspection';
 import { resolveWithinHome } from './utils/path-guard';
 import type { ProgressFn } from './binary-download';
 import {
@@ -454,6 +454,7 @@ export async function renderTransformativeClip(
   const encoderMode = opts.encoder ?? 'auto';
 
   const { videoFilter, audioTempoFilter } = buildClipFilterGraph({
+    fontOption: drawtextFontOption(),
     framing,
     colorGrade,
     paceMultiplier,

@@ -30,6 +30,7 @@ export interface ProjectRecord {
   local_folder: string;
   last_checked: string;
   evidence: string[];
+  plan_keywords?: string[];
 }
 
 export interface ProjectGitProbe {
@@ -133,19 +134,6 @@ export function getNewZealandDateString(now: Date = new Date()): string {
   return shifted.toISOString().slice(0, 10);
 }
 
-function unquoteYamlScalar(raw: string): string {
-  const val = raw.trim();
-  if (val.length >= 2) {
-    if (val.startsWith('"') && val.endsWith('"')) {
-      return val.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\');
-    }
-    if (val.startsWith("'") && val.endsWith("'")) {
-      return val.slice(1, -1).replace(/''/g, "'");
-    }
-  }
-  return val;
-}
-
 function quoteYamlScalar(val: string, forceQuote = false): string {
   const clean = String(val ?? '').replace(/\r?\n/g, ' ').trim();
   if (clean === '') return '""';
@@ -154,89 +142,9 @@ function quoteYamlScalar(val: string, forceQuote = false): string {
     /[:#\[\]{},&*!?|>'\"%@`]/.test(clean) ||
     /^\s|\s$/.test(clean) ||
     /^(true|false|null|yes|no|\d+(\.\d+)?)$/i.test(clean);
-  if (!needsQuote) return clean;
+  if (!needsQuote && !/^(?:~|[-?]\s|true$|false$|null$)/i.test(clean)) return clean;
   if (!clean.includes("'")) return `'${clean}'`;
   return `"${clean.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-}
-
-/**
- * Pure parser for `aden-hub/projects.yaml` mirroring `scripts/check.py`.
- */
-export function parseOrchestratorProjectsYaml(raw: string): ProjectRecord[] {
-  const projects: Record<string, unknown>[] = [];
-  let current: Record<string, unknown> | null = null;
-  let inListKey: string | null = null;
-
-  for (const rawLine of raw.split(/\r?\n/)) {
-    const line = rawLine.replace(/\s+$/, '');
-    const stripped = line.trim();
-    if (!stripped || stripped.startsWith('#') || stripped === 'projects:') continue;
-
-    if (/^\s{2}-\s+/.test(line)) {
-      current = {};
-      projects.push(current);
-      inListKey = null;
-      const rest = stripped.slice(1).trim();
-      const colonIdx = rest.indexOf(':');
-      if (colonIdx !== -1) {
-        const k = rest.slice(0, colonIdx).trim();
-        const v = rest.slice(colonIdx + 1).trim();
-        current[k] = unquoteYamlScalar(v);
-      }
-      continue;
-    }
-
-    if (!current) continue;
-
-    if (/^\s{6}-\s+/.test(line) && inListKey) {
-      const list = current[inListKey];
-      if (Array.isArray(list)) {
-        list.push(unquoteYamlScalar(stripped.slice(1).trim()));
-      }
-      continue;
-    }
-
-    if (/^\s{4}[a-zA-Z0-9_]+:/.test(line)) {
-      const colonIdx = stripped.indexOf(':');
-      const key = stripped.slice(0, colonIdx).trim();
-      const val = stripped.slice(colonIdx + 1).trim();
-      if (val === '') {
-        current[key] = [];
-        inListKey = key;
-      } else if (val === '[]') {
-        current[key] = [];
-        inListKey = null;
-      } else {
-        current[key] = unquoteYamlScalar(val);
-        inListKey = null;
-      }
-    }
-  }
-
-  return projects.map((p): ProjectRecord => {
-    const rawStatus = String(p.status || 'waiting_on_aden').trim();
-    const status: ProjectStatus = (ALLOWED_PROJECT_STATUSES as readonly string[]).includes(rawStatus)
-      ? (rawStatus as ProjectStatus)
-      : 'waiting_on_aden';
-    const evidence = Array.isArray(p.evidence)
-      ? p.evidence.map((e) => String(e)).filter(Boolean)
-      : [];
-    return {
-      id: String(p.id || '').trim(),
-      name: String(p.name || p.id || 'Untitled Project').trim(),
-      one_line_goal: String(p.one_line_goal || 'unknown - Aden to confirm').trim(),
-      status,
-      next_step: String(p.next_step || 'unknown - Aden to confirm').trim(),
-      blocker: String(p.blocker ?? '').trim(),
-      owner: String(p.owner || 'Aden').trim(),
-      repo: String(p.repo ?? '').trim(),
-      drive_doc: String(p.drive_doc ?? '').trim(),
-      live_url: String(p.live_url ?? '').trim(),
-      local_folder: String(p.local_folder ?? '').trim(),
-      last_checked: String(p.last_checked || getNewZealandDateString()).trim(),
-      evidence: evidence.length > 0 ? evidence : ['unknown - Aden to confirm'],
-    };
-  }).filter((p) => p.id.length > 0);
 }
 
 /**
@@ -259,10 +167,13 @@ export function serializeProjectsYaml(projects: ProjectRecord[]): string {
     lines.push(`    drive_doc: ${quoteYamlScalar(p.drive_doc)}`);
     lines.push(`    live_url: ${quoteYamlScalar(p.live_url)}`);
     lines.push(`    local_folder: ${quoteYamlScalar(p.local_folder)}`);
-    lines.push(`    last_checked: "${p.last_checked}"`);
-    lines.push('    evidence:');
-    const ev = p.evidence.length > 0 ? p.evidence : ['unknown - Aden to confirm'];
-    for (const item of ev) {
+    lines.push(`    last_checked: ${quoteYamlScalar(p.last_checked, true)}`);
+    if (p.plan_keywords) {
+      lines.push(p.plan_keywords.length ? '    plan_keywords:' : '    plan_keywords: []');
+      for (const keyword of p.plan_keywords) lines.push('      - ' + quoteYamlScalar(keyword, true));
+    }
+    lines.push(p.evidence.length ? '    evidence:' : '    evidence: []');
+    for (const item of p.evidence) {
       lines.push(`      - ${quoteYamlScalar(item)}`);
     }
   }

@@ -69,7 +69,7 @@ export const projectsUpdateDef: ToolDefinition = {
   description:
     'Update a project record in aden-hub/projects.yaml (status, next_step, blocker, links, or new evidence), stamp today’s NZ date, and regenerate WAITING_ON_ADEN.md.',
   category: 'projects',
-  requiresConfirmation: false,
+  requiresConfirmation: true,
   parameters: {
     type: 'object',
     properties: {
@@ -125,7 +125,7 @@ export const projectsAddDef: ToolDefinition = {
   description:
     'Register a new project in aden-hub/projects.yaml and update WAITING_ON_ADEN.md.',
   category: 'projects',
-  requiresConfirmation: false,
+  requiresConfirmation: true,
   parameters: {
     type: 'object',
     properties: {
@@ -186,7 +186,7 @@ export const projectsDispatchDef: ToolDefinition = {
   description:
     'Run a safe orchestration action for a project: open_folder, open_drive, open_repo, open_live, open_workspace, start_radio, or validate_hub.',
   category: 'projects',
-  requiresConfirmation: false,
+  requiresConfirmation: true,
   parameters: {
     type: 'object',
     properties: {

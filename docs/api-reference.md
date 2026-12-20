@@ -1028,7 +1028,7 @@ artwork retain their existing behavior.
 > IPC lists resolve literal channels and constant bindings without executing code.
 > Dynamically computed registration names require runtime inspection.
 
-**Preload methods (328)** — `window.electron`
+**Preload methods (333)** — `window.electron`
 
 ```
 addFeed                             addMessage                          automationCredentialDelete          automationCredentialSave
@@ -1082,40 +1082,42 @@ onUpdateAvailable                   onUpdateDownloaded                  onUpdate
 onWhisperProgress                   onWidgetModeChanged                 onWorkspaceTaskEvent                onWorkspaceTerminalEvent
 openExternalUrl                     openFile                            packagingGenerate                   parseDocument
 pickVideoFile                       projectDashboardGet                 projectDashboardRefresh             projectDashboardSaveSettings
-pullModel                           pullModelStream                     radioStationOpen                    radioStationStart
-radioStationStatus                  radioStationStop                    ragClear                            ragIndex
-ragList                             readConsentLog                      readDebugLogs                       readPermissionAudit
-readTelemetryEvents                 removeFeed                          removeHideWindowListener            removeShowWindowListener
-resetPermissions                    resolveActiveModel                  restartApp                          runAutomation
-runDiagnostics                      saveConversation                    saveQuizProgress                    saveSettings
-schedulerAdd                        schedulerList                       schedulerRemove                     schedulerToggle
-sdCppAutoSetup                      sdCppSetup                          sdCppStatus                         searchConversations
-sendConfirmationResponse            sendMessage                         sendPermissionResponse              sendStreamMessage
-setActiveConversation               setUncensoredMode                   showInFolder                        showProblemReport
-skillsList                          skillsOpenFolder                    startOllama                         startSpeechRecognition
-stopSpeechRecognition               subscribeToStream                   terminalClose                       terminalCreate
-terminalKill                        terminalRun                         testN8nConnection                   toggleWidgetMode
-ttsListVoices                       ttsSampleVoice                      ttsSpeak                            ttsStop
-unhideFeed                          updateAutomation                    updateMessage                       whisperTranscribe
-workspaceAiApprovePlan              workspaceAiMcpStatus                workspaceAiPreparePlan              workspaceAiRules
-workspaceAiSaveSession              workspaceAiSession                  workspaceCheckpointCompare          workspaceCheckpointCompareRun
-workspaceCheckpointList             workspaceCheckpointRestore          workspaceCheckpointRestoreRun       workspaceChooseProject
-workspaceCodeComplete               workspaceCodeCompleteSetup          workspaceCodeSearch                 workspaceDebug
-workspaceFileAction                 workspaceGitAction                  workspaceGitBranches                workspaceGitCheckout
-workspaceGitCommit                  workspaceGitStage                   workspaceGitStatus                  workspaceGitUnstage
-workspaceIdeSettings                workspaceLanguage                   workspaceList                       workspaceLsp
-workspaceProjectTools               workspaceProposalAccept             workspaceProposalReject             workspaceProposals
-workspaceRead                       workspaceRecentProjects             workspaceRecoveryLoad               workspaceRecoverySave
-workspaceReplace                    workspaceRevokeFolder               workspaceRoot                       workspaceSave
-workspaceSearch                     workspaceTaskList                   workspaceTaskRun                    workspaceTaskStatus
-workspaceTaskStop                   workspaceTerminalClose              workspaceTerminalCreate             workspaceTerminalInterrupt
-workspaceTerminalList               workspaceTerminalProfiles           workspaceTerminalResize             workspaceTerminalWrite
-workspaceTests                      workspaceTrustedFolders             writeClipboard                      writeDocument
-youtubeCancel                       youtubeConnect                      youtubeConnectUpload                youtubeConnectionStatus
-youtubeImportCredentials            youtubeRefresh                      youtubeRemove                       youtubeUpload
+projectsAdd                         projectsBriefing                    projectsDispatch                    projectsSnapshot
+projectsUpdate                      pullModel                           pullModelStream                     radioStationOpen
+radioStationStart                   radioStationStatus                  radioStationStop                    ragClear
+ragIndex                            ragList                             readConsentLog                      readDebugLogs
+readPermissionAudit                 readTelemetryEvents                 removeFeed                          removeHideWindowListener
+removeShowWindowListener            resetPermissions                    resolveActiveModel                  restartApp
+runAutomation                       runDiagnostics                      saveConversation                    saveQuizProgress
+saveSettings                        schedulerAdd                        schedulerList                       schedulerRemove
+schedulerToggle                     sdCppAutoSetup                      sdCppSetup                          sdCppStatus
+searchConversations                 sendConfirmationResponse            sendMessage                         sendPermissionResponse
+sendStreamMessage                   setActiveConversation               setUncensoredMode                   showInFolder
+showProblemReport                   skillsList                          skillsOpenFolder                    startOllama
+startSpeechRecognition              stopSpeechRecognition               subscribeToStream                   terminalClose
+terminalCreate                      terminalKill                        terminalRun                         testN8nConnection
+toggleWidgetMode                    ttsListVoices                       ttsSampleVoice                      ttsSpeak
+ttsStop                             unhideFeed                          updateAutomation                    updateMessage
+whisperTranscribe                   workspaceAiApprovePlan              workspaceAiMcpStatus                workspaceAiPreparePlan
+workspaceAiRules                    workspaceAiSaveSession              workspaceAiSession                  workspaceCheckpointCompare
+workspaceCheckpointCompareRun       workspaceCheckpointList             workspaceCheckpointRestore          workspaceCheckpointRestoreRun
+workspaceChooseProject              workspaceCodeComplete               workspaceCodeCompleteSetup          workspaceCodeSearch
+workspaceDebug                      workspaceFileAction                 workspaceGitAction                  workspaceGitBranches
+workspaceGitCheckout                workspaceGitCommit                  workspaceGitStage                   workspaceGitStatus
+workspaceGitUnstage                 workspaceIdeSettings                workspaceLanguage                   workspaceList
+workspaceLsp                        workspaceProjectTools               workspaceProposalAccept             workspaceProposalReject
+workspaceProposals                  workspaceRead                       workspaceRecentProjects             workspaceRecoveryLoad
+workspaceRecoverySave               workspaceReplace                    workspaceRevokeFolder               workspaceRoot
+workspaceSave                       workspaceSearch                     workspaceTaskList                   workspaceTaskRun
+workspaceTaskStatus                 workspaceTaskStop                   workspaceTerminalClose              workspaceTerminalCreate
+workspaceTerminalInterrupt          workspaceTerminalList               workspaceTerminalProfiles           workspaceTerminalResize
+workspaceTerminalWrite              workspaceTests                      workspaceTrustedFolders             writeClipboard
+writeDocument                       youtubeCancel                       youtubeConnect                      youtubeConnectUpload
+youtubeConnectionStatus             youtubeImportCredentials            youtubeRefresh                      youtubeRemove
+youtubeUpload
 ```
 
-**IPC channels, renderer → main (295)**
+**IPC channels, renderer → main (300)**
 
 ```
 homebot:__e2e_get_router_logs                   homebot:__e2e_invoke_tool_batch
@@ -1210,62 +1212,64 @@ homebot:open-web-service                        homebot:packaging:generate
 homebot:parse-document                          homebot:permission-response
 homebot:problem-report:create                   homebot:problem-report:show
 homebot:project-dashboard-get                   homebot:project-dashboard-refresh
-homebot:project-dashboard-save-settings         homebot:pull-model
-homebot:pull-model-stream                       homebot:radio:open
-homebot:radio:start                             homebot:radio:status
-homebot:radio:stop                              homebot:rag-clear
-homebot:rag-index                               homebot:rag-list
-homebot:read-consent-log                        homebot:read-debug-logs
-homebot:read-permission-audit                   homebot:read-telemetry-events
-homebot:remove-feed                             homebot:reset-permissions
-homebot:resolve-active-model                    homebot:restart-app
-homebot:run-automation                          homebot:run-diagnostics
-homebot:save-conversation                       homebot:save-quiz-progress
-homebot:save-settings                           homebot:scheduler-add
-homebot:scheduler-list                          homebot:scheduler-remove
-homebot:scheduler-toggle                        homebot:sd-cpp:auto-setup
-homebot:sd-cpp:setup                            homebot:sd-cpp:status
-homebot:search-conversations                    homebot:set-active-conversation
-homebot:set-uncensored-mode                     homebot:show-in-folder
-homebot:skills-list                             homebot:skills-open-folder
-homebot:start-ollama                            homebot:start-speech-recognition
-homebot:stop-speech-recognition                 homebot:stream-cancel
-homebot:stream-message                          homebot:terminal:close
-homebot:terminal:create                         homebot:terminal:kill
-homebot:terminal:run                            homebot:terminal:status
-homebot:toggle-widget-mode                      homebot:tts-list-voices
-homebot:tts-sample-voice                        homebot:tts-speak
-homebot:tts-stop                                homebot:unhide-feed
-homebot:update-automation                       homebot:update-message
-homebot:voice:whisper-transcribe                homebot:web-service-status
-homebot:workspace-ai:approve-plan               homebot:workspace-ai:checkpoint-diff
-homebot:workspace-ai:checkpoints                homebot:workspace-ai:compare-run
-homebot:workspace-ai:complete                   homebot:workspace-ai:complete-setup
-homebot:workspace-ai:mcp                        homebot:workspace-ai:prepare-plan
-homebot:workspace-ai:restore                    homebot:workspace-ai:restore-run
-homebot:workspace-ai:revoke-folder              homebot:workspace-ai:rules
-homebot:workspace-ai:save-session               homebot:workspace-ai:search
-homebot:workspace-ai:session                    homebot:workspace-ai:trusted-folders
-homebot:workspace:choose-project                homebot:workspace:debug
-homebot:workspace:file-action                   homebot:workspace:git-action
-homebot:workspace:git-branches                  homebot:workspace:git-checkout
-homebot:workspace:git-commit                    homebot:workspace:git-stage
-homebot:workspace:git-status                    homebot:workspace:git-unstage
-homebot:workspace:ide-settings                  homebot:workspace:language
-homebot:workspace:list                          homebot:workspace:lsp
-homebot:workspace:project-tools                 homebot:workspace:proposal-accept
-homebot:workspace:proposal-reject               homebot:workspace:proposals
-homebot:workspace:read                          homebot:workspace:recent-projects
-homebot:workspace:recovery-load                 homebot:workspace:recovery-save
-homebot:workspace:replace                       homebot:workspace:root
-homebot:workspace:save                          homebot:workspace:search
-homebot:workspace:tasks:list                    homebot:workspace:tasks:run
-homebot:workspace:tasks:status                  homebot:workspace:tasks:stop
-homebot:workspace:terminal:close                homebot:workspace:terminal:create
-homebot:workspace:terminal:interrupt            homebot:workspace:terminal:list
-homebot:workspace:terminal:profiles             homebot:workspace:terminal:resize
-homebot:workspace:terminal:write                homebot:workspace:tests
-homebot:write-document
+homebot:project-dashboard-save-settings         homebot:projects:add
+homebot:projects:briefing                       homebot:projects:dispatch
+homebot:projects:snapshot                       homebot:projects:update
+homebot:pull-model                              homebot:pull-model-stream
+homebot:radio:open                              homebot:radio:start
+homebot:radio:status                            homebot:radio:stop
+homebot:rag-clear                               homebot:rag-index
+homebot:rag-list                                homebot:read-consent-log
+homebot:read-debug-logs                         homebot:read-permission-audit
+homebot:read-telemetry-events                   homebot:remove-feed
+homebot:reset-permissions                       homebot:resolve-active-model
+homebot:restart-app                             homebot:run-automation
+homebot:run-diagnostics                         homebot:save-conversation
+homebot:save-quiz-progress                      homebot:save-settings
+homebot:scheduler-add                           homebot:scheduler-list
+homebot:scheduler-remove                        homebot:scheduler-toggle
+homebot:sd-cpp:auto-setup                       homebot:sd-cpp:setup
+homebot:sd-cpp:status                           homebot:search-conversations
+homebot:set-active-conversation                 homebot:set-uncensored-mode
+homebot:show-in-folder                          homebot:skills-list
+homebot:skills-open-folder                      homebot:start-ollama
+homebot:start-speech-recognition                homebot:stop-speech-recognition
+homebot:stream-cancel                           homebot:stream-message
+homebot:terminal:close                          homebot:terminal:create
+homebot:terminal:kill                           homebot:terminal:run
+homebot:terminal:status                         homebot:toggle-widget-mode
+homebot:tts-list-voices                         homebot:tts-sample-voice
+homebot:tts-speak                               homebot:tts-stop
+homebot:unhide-feed                             homebot:update-automation
+homebot:update-message                          homebot:voice:whisper-transcribe
+homebot:web-service-status                      homebot:workspace-ai:approve-plan
+homebot:workspace-ai:checkpoint-diff            homebot:workspace-ai:checkpoints
+homebot:workspace-ai:compare-run                homebot:workspace-ai:complete
+homebot:workspace-ai:complete-setup             homebot:workspace-ai:mcp
+homebot:workspace-ai:prepare-plan               homebot:workspace-ai:restore
+homebot:workspace-ai:restore-run                homebot:workspace-ai:revoke-folder
+homebot:workspace-ai:rules                      homebot:workspace-ai:save-session
+homebot:workspace-ai:search                     homebot:workspace-ai:session
+homebot:workspace-ai:trusted-folders            homebot:workspace:choose-project
+homebot:workspace:debug                         homebot:workspace:file-action
+homebot:workspace:git-action                    homebot:workspace:git-branches
+homebot:workspace:git-checkout                  homebot:workspace:git-commit
+homebot:workspace:git-stage                     homebot:workspace:git-status
+homebot:workspace:git-unstage                   homebot:workspace:ide-settings
+homebot:workspace:language                      homebot:workspace:list
+homebot:workspace:lsp                           homebot:workspace:project-tools
+homebot:workspace:proposal-accept               homebot:workspace:proposal-reject
+homebot:workspace:proposals                     homebot:workspace:read
+homebot:workspace:recent-projects               homebot:workspace:recovery-load
+homebot:workspace:recovery-save                 homebot:workspace:replace
+homebot:workspace:root                          homebot:workspace:save
+homebot:workspace:search                        homebot:workspace:tasks:list
+homebot:workspace:tasks:run                     homebot:workspace:tasks:status
+homebot:workspace:tasks:stop                    homebot:workspace:terminal:close
+homebot:workspace:terminal:create               homebot:workspace:terminal:interrupt
+homebot:workspace:terminal:list                 homebot:workspace:terminal:profiles
+homebot:workspace:terminal:resize               homebot:workspace:terminal:write
+homebot:workspace:tests                         homebot:write-document
 ```
 
 **IPC channels, main → renderer (39)**

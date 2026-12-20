@@ -12,9 +12,9 @@ import { execFile } from 'child_process';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { findFfmpeg } from './ffmpeg-resolver';
+import { drawtextFontOption, findFfmpeg } from './ffmpeg-resolver';
 import { findManagedFfmpeg } from './ffmpeg-setup';
-import { inspectRender } from './media-qa';
+import { inspectRender } from './modules/bundled/studio-inspection';
 import { resolveWithinHome } from './utils/path-guard';
 import {
   escapeThumbnailDrawtext,
@@ -136,7 +136,7 @@ function buildThumbnailFilterChain(
       const reverseIdx = lines.length - 1 - idx;
       const yExpr = `h-text_h-${baseBottomOffset + reverseIdx * lineStep}`;
       filters.push(
-        `drawtext=expansion=none:text='${escaped}':fontcolor=white:fontsize=${fontSize}:x=(w-text_w)/2:y=${yExpr}:box=1:boxcolor=black@0.72:boxborderw=20:shadowcolor=black@0.85:shadowx=3:shadowy=3`,
+        `drawtext=expansion=none:text='${escaped}'${drawtextFontOption()}:fontcolor=white:fontsize=${fontSize}:x=(w-text_w)/2:y=${yExpr}:box=1:boxcolor=black@0.72:boxborderw=20:shadowcolor=black@0.85:shadowx=3:shadowy=3`,
       );
     });
   }

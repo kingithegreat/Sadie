@@ -147,7 +147,11 @@ input, select, textarea { accent-color: var(--accent-primary); }
   -webkit-backdrop-filter: blur(16px) saturate(1.2);
   backdrop-filter: blur(16px) saturate(1.2);
 }
-[data-theme] .app-header { padding: 10px 18px; }
+/* Keep the header and other app layers below overlays portalled to body. */
+#root { isolation: isolate; }
+/* A native desktop frame consumes no row inside the renderer. */
+.app-container.expanded-mode { grid-template-rows: auto minmax(0, 1fr) auto; }
+[data-theme] .app-header { padding: 10px 18px; background: var(--bg-main); }
 [data-theme] .widget-titlebar { padding-inline: 16px; }
 [data-theme] .widget-titlebar-controls button {
   border-radius: 9px;

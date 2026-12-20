@@ -51,22 +51,22 @@ test.describe('Mode switching', () => {
     await expect(autoBtn).toHaveClass(/active/);
     await expect(chatBtn).not.toHaveClass(/active/);
 
-    // Switch to Image mode
-    const imageBtn = page.locator('button.mode-btn', { hasText: 'Image' });
-    await imageBtn.click();
-    await expect(imageBtn).toHaveClass(/active/);
-    await expect(autoBtn).not.toHaveClass(/active/);
-
-    // Switch to Docs mode
-    const docsBtn = page.locator('button.mode-btn', { hasText: 'Docs' });
-    await docsBtn.click();
-    await expect(docsBtn).toHaveClass(/active/);
-    await expect(imageBtn).not.toHaveClass(/active/);
-
-    // Switch back to Chat
+    const more = page.getByRole('button', { name: 'More tools' });
+    for (const button of [
+      page.locator('button.mode-btn', { hasText: 'Image' }),
+      page.locator('button.mode-btn', { hasText: 'Docs' }),
+    ]) {
+      await more.click();
+      const name = (await button.innerText()).trim();
+      await button.click();
+      await expect(more).toHaveClass(/active/);
+      await expect(more).toContainText(name);
+      await expect(more).toHaveAttribute('aria-expanded', 'false');
+      await expect(autoBtn).not.toHaveClass(/active/);
+    }
     await chatBtn.click();
     await expect(chatBtn).toHaveClass(/active/);
-    await expect(docsBtn).not.toHaveClass(/active/);
+    await expect(more).not.toContainText('Docs');
 
     await app.close();
   });
@@ -82,7 +82,8 @@ test.describe('Mode switching', () => {
     await expect(input).toBeVisible();
 
     // Switch to Image mode — chat input should disappear
-    await page.locator('button.mode-btn', { hasText: 'Image' }).click();
+    await page.getByRole('button', { name: 'More tools' }).click();
+    await page.getByRole('button', { name: 'Image', exact: true }).click();
     await expect(input).toHaveCount(0);
 
     // Switch back to Chat — input should reappear

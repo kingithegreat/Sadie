@@ -2,6 +2,15 @@
 import { execFile } from 'child_process';
 import * as fs from 'fs';
 
+/** Avoid a native crash in Windows FFmpeg builds without usable fontconfig. */
+export function drawtextFontOption(): string {
+  if (process.platform !== 'win32') return '';
+  const root = (process.env.SystemRoot || 'C:\\Windows').replace(/\\/g, '/');
+  if (!/^[A-Za-z]:\/[\w ./-]+$/.test(root)) return '';
+  const font = root + '/Fonts/arial.ttf';
+  return fs.existsSync(font) ? ":fontfile='" + font.replace(':', '\\:') + "'" : '';
+}
+
 /** Where ffmpeg might be, beyond PATH — the usual Windows install locations. */
 const EXTRA_FFMPEG_PATHS = [
   'C:\\ffmpeg\\bin\\ffmpeg.exe',

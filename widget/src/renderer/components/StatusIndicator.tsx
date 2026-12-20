@@ -12,6 +12,7 @@ interface StatusIndicatorProps {
   connectionStatus: ConnectionStatus;
   onRefresh: () => void;
   onSettingsClick: () => void;
+  onCollapse?: () => void;
   onMenuClick?: () => void;
   onExportChat?: () => void;
   onToolsClick?: () => void;
@@ -359,7 +360,14 @@ const PRIMARY_MODES = MODES.filter((m) => m.primary);
 const MORE_MODES = MODES.filter((m) => !m.primary);
 
 const ModeSwitcher: React.FC<ModeSwitcherProps> = ({ mode, onModeChange, moduleModes = [] }) => {
-  const moreRef = React.useRef<HTMLDetailsElement>(null);
+  const [open, setOpen] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const position = useAnchoredPosition(moreRef, menuRef, open, 'bottom');
+  useDismissOnOutside(open, () => setOpen(false), [moreRef, menuRef]);
+  useEffect(() => {
+    if (open) menuRef.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [open]);
   if (!onModeChange) {
     return null;
   }
@@ -380,25 +388,23 @@ const ModeSwitcher: React.FC<ModeSwitcherProps> = ({ mode, onModeChange, moduleM
           </button>
         </Tooltip>
       ))}
-      <details
-        ref={moreRef}
-        className="mode-more-menu"
-        style={{ position: 'relative', display: 'inline-block' }}
-      >
-        <summary
-          className={`mode-btn ${activeMore ? 'active' : ''}`}
-          style={{ listStyle: 'none', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
-          title="More tools: Code, Image, Docs, Quiz, Browser, Feeds, and Modules"
-        >
-          <span>{activeMore ? `More · ${activeMore.label} ▾` : 'More ▾'}</span>
-        </summary>
+      <button type="button" className={activeMore ? "mode-btn mode-more-menu active" : "mode-btn mode-more-menu"}
+        ref={moreRef} aria-expanded={open} aria-label="More tools"
+        onClick={() => setOpen(!open)}>
+        <span>{activeMore ? 'More · ' + activeMore.label + ' ▾' : 'More ▾'}</span>
+      </button>
+      {open && <OverlayPortal>
         <div
+          ref={menuRef}
           className="mode-more-popover"
+          onKeyDown={event => {
+            if (event.key === 'Escape') moreRef.current?.focus();
+          }}
           style={{
-            position: 'absolute',
-            top: 'calc(100% + 6px)',
-            right: 0,
+            ...anchoredStyle(position),
             zIndex: 60,
+            maxHeight: 'calc(100vh - 16px)',
+            overflowY: 'auto',
             minWidth: 168,
             padding: 6,
             borderRadius: 10,
@@ -419,7 +425,8 @@ const ModeSwitcher: React.FC<ModeSwitcherProps> = ({ mode, onModeChange, moduleM
               style={{ width: '100%', justifyContent: 'flex-start' }}
               onClick={() => {
                 onModeChange(id);
-                if (moreRef.current) moreRef.current.open = false;
+                setOpen(false);
+                moreRef.current?.focus();
               }}
               aria-current={mode === id ? 'page' : undefined}
             >
@@ -428,7 +435,7 @@ const ModeSwitcher: React.FC<ModeSwitcherProps> = ({ mode, onModeChange, moduleM
             </button>
           ))}
         </div>
-      </details>
+      </OverlayPortal>}
     </div>
   );
 };
@@ -481,6 +488,7 @@ const StatusIndicator: React.FC<StatusIndicatorProps> = ({
   connectionStatus,
   onRefresh,
   onSettingsClick,
+  onCollapse,
   onMenuClick,
   onExportChat,
   onToolsClick,
@@ -553,6 +561,10 @@ const StatusIndicator: React.FC<StatusIndicatorProps> = ({
             </button>
           )}
           <h1>HomeBot</h1>
+          {onCollapse && (
+            <button type="button" className="menu-btn" onClick={onCollapse}
+              aria-label="Collapse to widget" title="Collapse to widget">◱</button>
+          )}
         </div>
 
         <HeaderConnection connectionStatus={connectionStatus} activeCloudLabel={activeCloudLabel} />

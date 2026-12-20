@@ -196,6 +196,7 @@ test.describe('First-run onboarding and config persistence', () => {
       await key.fill('fixture-key-A');
       await modal.getByRole('button', { name: 'Prepare service', exact: true }).click();
       await expect.poll(() => app.evaluate(() => (globalThis as any).firstRunRaceFixture.requests.length)).toBe(1);
+      await modal.locator('.wizard-more-providers summary').click();
       await modal.getByRole('button', { name: 'OpenAI', exact: true }).click();
       await key.fill('fixture-key-B');
       await key.press('Enter');

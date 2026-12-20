@@ -116,6 +116,9 @@ test('post-setup compact discovery and editable draft survive Home navigation in
     fs.writeFileSync(attachmentPath, content, { encoding: 'utf8', flag: 'wx' });
     expect(await page.evaluate(() => window.electron.mcpListServers!())).toEqual([]);
     await expect(page.getByRole('heading', { name: 'Welcome to HomeBot', exact: true })).toHaveCount(0);
+    // The native desktop window now starts expanded. Enter compact mode via its header.
+    await expect(page.getByTestId('homebot-app-root')).toHaveClass(/expanded-mode/);
+    await page.getByRole('button', { name: 'Collapse to widget', exact: true }).click();
     await expect(page.getByTestId('homebot-app-root')).toHaveClass(/widget-mode/);
     await expect(page.locator('.mode-switcher')).toBeHidden();
     const explore = page.getByRole('button', { name: 'Explore HomeBot', exact: true });

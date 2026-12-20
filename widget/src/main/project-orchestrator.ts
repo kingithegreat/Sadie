@@ -19,7 +19,6 @@ import {
   buildCrossProjectBrief,
   getNewZealandDateString,
   guardrailsForProject,
-  parseOrchestratorProjectsYaml,
   recommendModeForProject,
   renderWaitingOnAdenMarkdown,
   resolveProjectByQuery,
@@ -34,8 +33,30 @@ import {
   type ProjectStatus,
   type ProjectUpdatePatch,
 } from '../shared/project-orchestrator';
+import { parseProjectsYaml } from './project-dashboard/registry';
 import { resolveWithinHome } from './utils/path-guard';
 import { scrubChildProcessEnv } from './utils/untrusted-content';
+
+/** Adapt the dashboard registry to the Hub's display/action fields. Never
+ * serialize a partial parse over a damaged or newer registry. */
+export function readHubProjects(raw: string): ProjectRecord[] {
+  const { projects, fatal, errors } = parseProjectsYaml(raw);
+  if (fatal) throw new Error(fatal);
+  if (errors.length) {
+    throw new Error('Invalid projects.yaml: ' + errors.map(e =>
+      (e.id ?? 'entry ' + (e.index + 1)) + ': ' + e.errors.join(', ')).join(' | '));
+  }
+  return projects.map(p => ({
+    id: p.id, name: p.name, status: p.status ?? 'waiting_on_aden',
+    one_line_goal: p.one_line_goal ?? '', next_step: p.next_step ?? '',
+    blocker: p.blocker ?? '', owner: p.owner ?? '',
+    repo: p.repo ? 'https://github.com/' + p.repo : '',
+    drive_doc: p.drive_doc ?? '', live_url: p.live_url ?? '',
+    local_folder: p.local_folder ?? '', last_checked: p.last_checked ?? '',
+    evidence: typeof p.evidence === 'string' ? [p.evidence] : p.evidence ?? [],
+    plan_keywords: p.plan_keywords,
+  }));
+}
 
 const execFileAsync = promisify(execFile);
 
@@ -182,7 +203,7 @@ export async function getProjectOrchestratorSnapshot(
   const projectsFile = path.join(hubDir, 'projects.yaml');
   const sharedRules = readSharedRules(hubDir);
   const records = fs.existsSync(projectsFile)
-    ? parseOrchestratorProjectsYaml(fs.readFileSync(projectsFile, 'utf8'))
+    ? readHubProjects(fs.readFileSync(projectsFile, 'utf8'))
     : [];
   const shouldProbe = opts?.probeHealth !== false;
 
@@ -233,10 +254,12 @@ export async function getProjectOrchestratorSnapshot(
 }
 
 function writeProjectsAtomically(hubDir: string, projects: ProjectRecord[]): void {
+  const yaml = serializeProjectsYaml(projects);
+  readHubProjects(yaml); // Reject invalid edits before touching either file.
   fs.mkdirSync(hubDir, { recursive: true });
   const projectsPath = path.join(hubDir, 'projects.yaml');
   const tmpProjects = `${projectsPath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpProjects, serializeProjectsYaml(projects), 'utf8');
+  fs.writeFileSync(tmpProjects, yaml, 'utf8');
   fs.renameSync(tmpProjects, projectsPath);
 
   const waitingPath = path.join(hubDir, 'WAITING_ON_ADEN.md');
@@ -259,7 +282,7 @@ export function updateProjectRecord(
   if (!fs.existsSync(projectsFile)) {
     return { ok: false, error: `projects.yaml not found at ${projectsFile}` };
   }
-  const projects = parseOrchestratorProjectsYaml(fs.readFileSync(projectsFile, 'utf8'));
+  const projects = readHubProjects(fs.readFileSync(projectsFile, 'utf8'));
   const target = resolveProjectByQuery(projects, query);
   if (!target) {
     return { ok: false, error: `No project matched "${query}".` };
@@ -313,7 +336,7 @@ export function addProjectRecord(
   const hubDir = resolveProjectsHubDir(opts?.hubDir);
   const projectsFile = path.join(hubDir, 'projects.yaml');
   const projects = fs.existsSync(projectsFile)
-    ? parseOrchestratorProjectsYaml(fs.readFileSync(projectsFile, 'utf8'))
+    ? readHubProjects(fs.readFileSync(projectsFile, 'utf8'))
     : [];
 
   if (projects.some((p) => p.id.toLowerCase() === cleanId)) {
@@ -371,19 +394,8 @@ export async function dispatchProjectAction(
   const hubDir = resolveProjectsHubDir(opts?.hubDir);
 
   if (action === 'validate_hub') {
-    const checkScript = path.join(hubDir, 'scripts', 'check.py');
-    if (fs.existsSync(checkScript)) {
-      try {
-        const { stdout } = await execFileAsync('python', [checkScript], {
-          cwd: hubDir,
-          env: scrubChildProcessEnv(process.env),
-          timeout: 15_000,
-          windowsHide: true,
-        });
-        return { ok: true, action, message: stdout.trim() || 'aden-hub projects.yaml validated cleanly.' };
-      } catch (err: any) {
-        return { ok: false, action, message: 'Validation failed', error: err?.stderr || err?.message };
-      }
+    if (!fs.existsSync(path.join(hubDir, 'projects.yaml'))) {
+      return { ok: false, action, message: 'Missing projects.yaml', error: 'Registry not found' };
     }
     const snap = await getProjectOrchestratorSnapshot({ hubDir, probeHealth: false });
     return {

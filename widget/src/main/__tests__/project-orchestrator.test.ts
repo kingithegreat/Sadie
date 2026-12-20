@@ -5,7 +5,6 @@ import {
   buildCrossProjectBrief,
   getNewZealandDateString,
   guardrailsForProject,
-  parseOrchestratorProjectsYaml,
   recommendModeForProject,
   renderWaitingOnAdenMarkdown,
   resolveProjectByQuery,
@@ -13,6 +12,7 @@ import {
   type ProjectRecord,
 } from '../../shared/project-orchestrator';
 import {
+  readHubProjects,
   addProjectRecord,
   dispatchProjectAction,
   getProjectOrchestratorSnapshot,
@@ -21,27 +21,17 @@ import {
 import { projectToolDefs, projectToolHandlers } from '../tools/projects';
 import { detectToolCategories } from '../message-router';
 
-const REAL_HUB_DIR = path.join(os.homedir(), '.gemini', 'antigravity', 'scratch', 'aden-hub');
-
 describe('Multi-Project Orchestrator (shared pure logic)', () => {
-  it('parses and round-trips real aden-hub/projects.yaml cleanly when present', () => {
-    const yamlPath = path.join(REAL_HUB_DIR, 'projects.yaml');
-    if (!fs.existsSync(yamlPath)) return;
-
-    const raw = fs.readFileSync(yamlPath, 'utf8');
-    const parsed = parseOrchestratorProjectsYaml(raw);
-    expect(parsed.length).toBeGreaterThanOrEqual(15);
-
-    const serialized = serializeProjectsYaml(parsed);
-    const reparsed = parseOrchestratorProjectsYaml(serialized);
-    expect(reparsed).toEqual(parsed);
-
-    const ids = new Set(parsed.map((p) => p.id));
-    expect(ids.has('homebot-sadie')).toBe(true);
-    expect(ids.has('leila-and-flappy-s1')).toBe(true);
-    expect(ids.has('nuvu-radio')).toBe(true);
-    expect(ids.has('streetlight-records')).toBe(true);
-    expect(ids.has('youtube-channels')).toBe(true);
+  it('round-trips dashboard list syntax, repository shorthand and keyword lists', () => {
+    const records = readHubProjects([
+      '- id: widget', '  name: Widget', '  repo: example/widget',
+      '  evidence: "PR #12"', '  plan_keywords: [Gizmo, Radio]',
+    ].join('\n'));
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      repo: 'https://github.com/example/widget', evidence: ['PR #12'], plan_keywords: ['Gizmo', 'Radio'],
+    });
+    expect(readHubProjects(serializeProjectsYaml(records))).toEqual(records);
   });
 
   it('resolves projects fuzzily by id, name, or keyword', () => {
@@ -178,7 +168,7 @@ describe('Multi-Project Orchestrator (main-process IO & tools)', () => {
 
   beforeEach(() => {
     tmpHub = fs.mkdtempSync(path.join(os.tmpdir(), 'homebot-projects-hub-'));
-    localProjDir = path.join(os.homedir(), '.gemini', 'antigravity', 'scratch', 'aden-hub');
+    localProjDir = tmpHub;
     fs.writeFileSync(
       path.join(tmpHub, 'RULES.md'),
       '# Rules\n\n1. **No paid APIs or spend** without Aden OK.\n2. **Never touch Ancient_Pathways.**\n',
@@ -222,6 +212,18 @@ describe('Multi-Project Orchestrator (main-process IO & tools)', () => {
   afterEach(() => {
     fs.rmSync(tmpHub, { recursive: true, force: true });
   });
+
+  it.each(['projects: broken', 'projects:\n  - id: alpha\n    name: Alpha\n    future_field: important',
+    'projects:\n  - id: alpha\n    name: One\n  - id: alpha\n    name: Two'])(
+    'preserves both files when the registry cannot be fully read (%s)', raw => {
+      const registry = path.join(tmpHub, 'projects.yaml');
+      const waiting = path.join(tmpHub, 'WAITING_ON_ADEN.md');
+      fs.writeFileSync(registry, raw);
+      fs.writeFileSync(waiting, 'untouched');
+      expect(() => addProjectRecord({ id: 'new', name: 'New' }, { hubDir: tmpHub })).toThrow(/projects.yaml/);
+      expect(fs.readFileSync(registry, 'utf8')).toBe(raw);
+      expect(fs.readFileSync(waiting, 'utf8')).toBe('untouched');
+    });
 
   it('snapshots hub, updates a project atomically, regenerates WAITING_ON_ADEN.md, and adds a new project', async () => {
     const snap = await getProjectOrchestratorSnapshot({ hubDir: tmpHub, probeHealth: false });
@@ -275,7 +277,7 @@ describe('Multi-Project Orchestrator (main-process IO & tools)', () => {
     expect(projectToolDefs.length).toBe(6);
     for (const def of projectToolDefs) {
       expect(def.category).toBe('projects');
-      expect(def.requiresConfirmation).toBe(false);
+      expect(def.requiresConfirmation).toBe(['projects_update', 'projects_add', 'projects_dispatch'].includes(def.name));
       expect(typeof projectToolHandlers[def.name]).toBe('function');
     }
 
