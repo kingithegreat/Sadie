@@ -121,8 +121,9 @@ for (const provider of ['local', 'custom'] as const) {
       await page.bringToFront();
       expect((await page.evaluate(() => window.electron.getEnv!())).isE2E).toBe(false);
       expect(await page.evaluate(() => window.electron.mcpListServers!())).toEqual([]);
-      await page.getByRole('button', { name: 'Explore HomeBot', exact: true }).click();
-      await page.getByRole('button', { name: 'Start with chat', exact: true }).click();
+      // The production desktop now opens directly into expanded chat.
+      await expect(page.getByTestId('homebot-app-root')).toHaveClass(/expanded-mode/);
+      await expect(page.getByRole('textbox', { name: 'Message HomeBot', exact: true })).toBeVisible();
       if (provider === 'custom') {
         await page.getByRole('button', { name: 'Settings', exact: true }).click();
         const settings = page.getByRole('dialog', { name: 'Settings', exact: true });

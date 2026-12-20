@@ -116,6 +116,10 @@ test('post-setup compact discovery and editable draft survive Home navigation in
     fs.writeFileSync(attachmentPath, content, { encoding: 'utf8', flag: 'wx' });
     expect(await page.evaluate(() => window.electron.mcpListServers!())).toEqual([]);
     await expect(page.getByRole('heading', { name: 'Welcome to HomeBot', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('homebot-app-root')).toHaveClass(/expanded-mode/);
+    await expect(page.getByRole('textbox', { name: 'Message HomeBot', exact: true })).toBeVisible();
+    // Exercise compact discovery explicitly after checking the new startup mode.
+    expect(await page.evaluate(() => window.electron.toggleWidgetMode!())).toBe(true);
     await expect(page.getByTestId('homebot-app-root')).toHaveClass(/widget-mode/);
     await expect(page.locator('.mode-switcher')).toBeHidden();
     const explore = page.getByRole('button', { name: 'Explore HomeBot', exact: true });

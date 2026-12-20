@@ -14,7 +14,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { findFfmpeg } from './ffmpeg-resolver';
 import { findManagedFfmpeg } from './ffmpeg-setup';
-import { inspectRender } from './media-qa';
+import { inspectRender } from './modules/bundled/studio-inspection';
 import { resolveWithinHome } from './utils/path-guard';
 import {
   escapeThumbnailDrawtext,
