@@ -65,6 +65,7 @@ test('Movie Router displays Online denial and persists failure without contactin
       return count;
     })).toBe(3);
     await page.locator('button.mode-btn', { hasText: 'Studio' }).click();
+    await page.locator('.ms-advanced-tabs-summary').click();
     await page.getByRole('tab', { name: /Movie Router/ }).click();
     // Opening this tab loads projects automatically.
     await page.locator('.ms-movie-project-item').filter({ hasText: projectId })

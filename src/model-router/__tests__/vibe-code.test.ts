@@ -9,6 +9,8 @@ import {
 } from '../vibe-code';
 import { LIVE_ENV, completion, forbidRealFetch, mockFetch, tempDir } from './helpers';
 
+// Each approval starts multiple real Git subprocesses on Windows.
+jest.setTimeout(20_000);
 forbidRealFetch();
 
 function sh(cwd: string, ...args: string[]): string {

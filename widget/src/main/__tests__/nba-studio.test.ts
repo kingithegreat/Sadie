@@ -20,6 +20,9 @@ import {
   type NbaRenderRequest,
 } from '../../shared/nba-studio';
 
+// The rendering contract runs real, local Python fixture processes.
+jest.setTimeout(30_000);
+
 function createFixtureProject(): { root: string; cleanup: () => void } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'nba-studio-test-'));
   fs.mkdirSync(path.join(root, 'episodes'), { recursive: true });

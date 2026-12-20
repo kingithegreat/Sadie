@@ -2162,7 +2162,8 @@ const App: React.FC<AppProps> = ({ initialMessages }) => {
       {/* Update notice — mounted above the header so it never covers chat. */}
       <UpdateBanner />
 
-      <StatusIndicator 
+      <StatusIndicator
+        onCollapse={widgetMode ? undefined : handleToggleWidgetMode}
         connectionStatus={status} 
         onRefresh={async () => { try { const c = await window.electron.checkConnection?.(); if (c) { setStatus(c); if (c.n8n === 'online') setBackendDiagnostic(null); } } catch (e) { /* ignore */ } }} 
         onSettingsClick={() => setSettingsOpen(true)}

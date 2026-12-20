@@ -32,6 +32,9 @@ test.afterEach(async () => { await closeRemainingElectronApps(); });
 
 async function open(prefix: string) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  // These UI scenarios do not need external MCP processes on startup.
+  fs.mkdirSync(path.join(tmp, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(tmp, 'config', 'mcp-servers.json'), JSON.stringify({ servers: [] }));
   const { app, page } = await launchElectronApp({ HOMEBOT_E2E: '1', NODE_ENV: 'test' }, tmp);
   await dismissFirstRun(page);
   await waitForAppReady(page);

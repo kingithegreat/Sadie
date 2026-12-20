@@ -71,11 +71,11 @@
     {
       "parameters": {
         "operation": "write",
-        "fileName": "=C:\\Users\\adenk\\Desktop\\NBA_Show_Scripts\\{{ $json.filename }}",
+        "fileName": "=./NBA_Show_Scripts/{{ $json.filename }}",
         "dataPropertyName": "data"
       },
       "id": "nba-save-script",
-      "name": "Save Script to Desktop",
+      "name": "Save Script to NBA_Show_Scripts",
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1,
       "position": [1380, 300]
@@ -95,10 +95,11 @@
       "main": [[{ "node": "Format Markdown File", "type": "main", "index": 0 }]]
     },
     "Format Markdown File": {
-      "main": [[{ "node": "Save Script to Desktop", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Save Script to NBA_Show_Scripts", "type": "main", "index": 0 }]]
     }
   },
   "active": false,
+  "versionId": "bbe2a7ff-98b8-4198-ae25-a4f7537aded3",
   "settings": {
     "executionOrder": "v1"
   }

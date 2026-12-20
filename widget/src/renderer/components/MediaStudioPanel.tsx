@@ -278,7 +278,7 @@ export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext, 
   const [jobs, setJobs] = useState<MediaJob[]>([]);
   // Workspace Mode: 'director' | 'timeline' | 'stage' | 'router' | 'ap' | 'storyboard' | 'diagnostics'
   const [activeWorkspace, setActiveWorkspace] = useState<'director' | 'timeline' | 'stage' | 'router' | 'ap' | 'storyboard' | 'diagnostics'>('director');
-  const [clipDeckTab, setClipDeckTab] = useState<'nba' | 'clips'>('nba');
+  const [clipDeckTab, setClipDeckTab] = useState<'nba' | 'clips'>('clips');
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
   const newVideoTitle = useRef<HTMLInputElement>(null);
   const creatingVideo = useRef(false);
@@ -337,10 +337,7 @@ export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext, 
     }
   }, []);
 
-  useEffect(() => {
-    void refreshRadioStatus();
-  }, [refreshRadioStatus]);
-
+  // Opening Studio must not contact an unrelated local station. Probe on request.
   const handleStartRadio = useCallback(async () => {
     setRadioBusy(true);
     setRadioNotice('');
@@ -460,7 +457,7 @@ export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext, 
                 border: `1px solid ${isLive ? 'rgba(52, 211, 153, 0.4)' : 'rgba(148, 163, 184, 0.25)'}`,
               }}
             >
-              <span>{isLive ? '● ON AIR' : '○ Offline'}</span>
+              <span>{isLive ? '● ON AIR' : radioStatus ? '○ Offline' : 'Status unknown'}</span>
             </span>
           </div>
           <span style={{ fontSize: '0.7rem', color: 'var(--text-muted, #94a3b8)' }}>
@@ -468,7 +465,7 @@ export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext, 
               ? `${radioStatus?.trackCount ?? 0} tracks · ${radioStatus?.channelCount ?? 0} channels`
               : radioStatus?.available === false
                 ? 'Server not found'
-                : 'Port 4320 ready'}
+                : radioStatus ? 'Station available' : 'Check status to find a running station'}
           </span>
         </div>
 
@@ -513,6 +510,7 @@ export const MediaStudioPanel: React.FC<MediaStudioPanelProps> = ({ navContext, 
             style={{ padding: '3px 7px', fontSize: '0.7rem' }}
             disabled={radioBusy}
             onClick={() => void refreshRadioStatus()}
+            aria-label="Refresh live station status"
             title="Refresh live station status"
           >
             ↻

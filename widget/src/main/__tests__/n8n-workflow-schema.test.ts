@@ -62,10 +62,14 @@ describe('n8n workflow JSON schema', () => {
     });
   });
 
-  test('every workflow has active = true (except those requiring external credentials)', () => {
+  test('deployable workflows are active and the optional NBA schedule is off by default', () => {
     // google-calendar requires OAuth credentials to be set up before activation
     const credentialWorkflows = ['google-calendar.json'];
-    const inactive = workflows
+    // This schedule contacts YouTube daily and writes files. It needs explicit setup.
+    const nba = workflows.find(w => w.rel === 'nba-channel-to-show-script.json');
+    expect(nba?.data.active).toBe(false);
+    expect(nba?.data.nodes.some((node: any) => node.type === 'n8n-nodes-base.scheduleTrigger')).toBe(true);
+    const inactive = workflows.filter(w => w !== nba)
       .filter(w => w.data.active !== true && !credentialWorkflows.some(c => w.rel.replace(/\\/g, '/').endsWith(c)))
       .map(w => w.rel);
     expect(inactive).toHaveLength(0);
