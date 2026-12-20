@@ -25,7 +25,8 @@ test('Modules disables Studio across restart, blocks real IPC, and restores one 
     expect(module.state).toBe('enabled');
     const toolNames: string[] = module.manifest.contributions.commands.map((id: string) => id.slice(id.lastIndexOf('.') + 1));
     expect(toolNames.length).toBeGreaterThan(10);
-    await running.page.locator('button.mode-btn', { hasText: 'Modules' }).click();
+    await running.page.getByRole('button', { name: 'More tools' }).click();
+    await running.page.getByRole('button', { name: 'Modules', exact: true }).click();
     await expect(running.page.getByRole('heading', { name: 'Modules', exact: true })).toBeVisible();
     let card = running.page.getByRole('article', { name: 'Production Studio' });
     await expect(card.getByRole('status')).toHaveText('Enabled');
@@ -46,7 +47,8 @@ test('Modules disables Studio across restart, blocks real IPC, and restores one 
 
     running = await launchElectronApp(env, profile);
     await waitForAppReady(running.page);
-    await running.page.locator('button.mode-btn', { hasText: 'Modules' }).click();
+    await running.page.getByRole('button', { name: 'More tools' }).click();
+    await running.page.getByRole('button', { name: 'Modules', exact: true }).click();
     card = running.page.getByRole('article', { name: 'Production Studio' });
     await expect(card.getByRole('status')).toHaveText('Disabled');
     await expect(running.page.locator('button.mode-btn', { hasText: 'Studio' })).toHaveCount(0);

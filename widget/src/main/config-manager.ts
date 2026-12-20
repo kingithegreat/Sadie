@@ -185,6 +185,8 @@ export interface Settings {
   mediaMusicEnabled?: boolean;
   /** Folder of the user's own music tracks. */
   mediaMusicFolder?: string;
+  /** Optional custom directory containing the local Streetlight Radio server.js. */
+  radioStationDir?: string;
   telemetryConsentTimestamp?: string;
   telemetryConsentVersion?: string;
 

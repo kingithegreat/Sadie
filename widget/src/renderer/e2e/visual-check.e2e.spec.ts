@@ -55,7 +55,7 @@ test.describe('visual check', () => {
     const labels = await page.locator('button.mode-btn').allInnerTexts();
     console.log('mode buttons:', JSON.stringify(labels));
     expect(labels.join(' ')).toContain('Studio');
-    expect(labels.join(' ')).toContain('Browser');
+    await expect(page.getByRole('button', { name: 'More tools' })).toBeVisible();
 
     // Media Studio: the panel must actually paint its own header.
     await page.locator('button.mode-btn', { hasText: 'Studio' }).click();
@@ -69,7 +69,9 @@ test.describe('visual check', () => {
 
     // Browser: the BrowserView floats ABOVE the DOM, so the screenshot is the
     // only way to tell an attached page from an empty placeholder.
-    await page.locator('button.mode-btn', { hasText: 'Browser' }).click();
+    await page.getByRole('button', { name: 'More tools' }).click();
+    await page.getByRole('button', { name: 'Browser', exact: true }).click();
+    await expect(page.locator('.mode-more-menu')).toContainText('Browser');
     await page.waitForTimeout(3500);
     await page.screenshot({ path: path.join(OUT, '3-browser.png') });
 

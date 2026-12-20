@@ -121,7 +121,7 @@ for (const provider of ['local', 'custom'] as const) {
       await page.bringToFront();
       expect((await page.evaluate(() => window.electron.getEnv!())).isE2E).toBe(false);
       expect(await page.evaluate(() => window.electron.mcpListServers!())).toEqual([]);
-      await page.getByRole('button', { name: 'Explore HomeBot', exact: true }).click();
+      await page.getByRole('button', { name: 'Home', exact: true }).click();
       await page.getByRole('button', { name: 'Start with chat', exact: true }).click();
       if (provider === 'custom') {
         await page.getByRole('button', { name: 'Settings', exact: true }).click();
