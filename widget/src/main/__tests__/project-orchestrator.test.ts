@@ -5,7 +5,7 @@ import {
   buildCrossProjectBrief,
   getNewZealandDateString,
   guardrailsForProject,
-  parseProjectsYaml,
+  parseOrchestratorProjectsYaml,
   recommendModeForProject,
   renderWaitingOnAdenMarkdown,
   resolveProjectByQuery,
@@ -29,11 +29,11 @@ describe('Multi-Project Orchestrator (shared pure logic)', () => {
     if (!fs.existsSync(yamlPath)) return;
 
     const raw = fs.readFileSync(yamlPath, 'utf8');
-    const parsed = parseProjectsYaml(raw);
+    const parsed = parseOrchestratorProjectsYaml(raw);
     expect(parsed.length).toBeGreaterThanOrEqual(15);
 
     const serialized = serializeProjectsYaml(parsed);
-    const reparsed = parseProjectsYaml(serialized);
+    const reparsed = parseOrchestratorProjectsYaml(serialized);
     expect(reparsed).toEqual(parsed);
 
     const ids = new Set(parsed.map((p) => p.id));

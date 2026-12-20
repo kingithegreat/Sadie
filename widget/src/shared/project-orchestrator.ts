@@ -162,7 +162,7 @@ function quoteYamlScalar(val: string, forceQuote = false): string {
 /**
  * Pure parser for `aden-hub/projects.yaml` mirroring `scripts/check.py`.
  */
-export function parseProjectsYaml(raw: string): ProjectRecord[] {
+export function parseOrchestratorProjectsYaml(raw: string): ProjectRecord[] {
   const projects: Record<string, unknown>[] = [];
   let current: Record<string, unknown> | null = null;
   let inListKey: string | null = null;

@@ -19,7 +19,7 @@ import {
   buildCrossProjectBrief,
   getNewZealandDateString,
   guardrailsForProject,
-  parseProjectsYaml,
+  parseOrchestratorProjectsYaml,
   recommendModeForProject,
   renderWaitingOnAdenMarkdown,
   resolveProjectByQuery,
@@ -182,7 +182,7 @@ export async function getProjectOrchestratorSnapshot(
   const projectsFile = path.join(hubDir, 'projects.yaml');
   const sharedRules = readSharedRules(hubDir);
   const records = fs.existsSync(projectsFile)
-    ? parseProjectsYaml(fs.readFileSync(projectsFile, 'utf8'))
+    ? parseOrchestratorProjectsYaml(fs.readFileSync(projectsFile, 'utf8'))
     : [];
   const shouldProbe = opts?.probeHealth !== false;
 
@@ -259,7 +259,7 @@ export function updateProjectRecord(
   if (!fs.existsSync(projectsFile)) {
     return { ok: false, error: `projects.yaml not found at ${projectsFile}` };
   }
-  const projects = parseProjectsYaml(fs.readFileSync(projectsFile, 'utf8'));
+  const projects = parseOrchestratorProjectsYaml(fs.readFileSync(projectsFile, 'utf8'));
   const target = resolveProjectByQuery(projects, query);
   if (!target) {
     return { ok: false, error: `No project matched "${query}".` };
@@ -313,7 +313,7 @@ export function addProjectRecord(
   const hubDir = resolveProjectsHubDir(opts?.hubDir);
   const projectsFile = path.join(hubDir, 'projects.yaml');
   const projects = fs.existsSync(projectsFile)
-    ? parseProjectsYaml(fs.readFileSync(projectsFile, 'utf8'))
+    ? parseOrchestratorProjectsYaml(fs.readFileSync(projectsFile, 'utf8'))
     : [];
 
   if (projects.some((p) => p.id.toLowerCase() === cleanId)) {

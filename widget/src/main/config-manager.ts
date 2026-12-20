@@ -438,6 +438,13 @@ export const DEFAULT_SETTINGS: Settings = {
     // Hardware Advisor & Failover — read-only safe
     hardware_profile_inspect: true,
     ai_failover_status: true,
+    // Multi-Project Orchestrator (aden-hub) — read-only safe; writes/dispatch opt-in
+    projects_overview: true,
+    projects_inspect: true,
+    projects_briefing: true,
+    projects_update: false,
+    projects_add: false,
+    projects_dispatch: false,
     // Clip Studio — inspection safe, yt-dlp install opt-in
     clip_detect_highlights: true,
     clip_create_short: true,
