@@ -423,6 +423,27 @@ export const DEFAULT_SETTINGS: Settings = {
     navigate_browser: false,
     media_write_script: true,
     media_narrate: true,
+    media_create_youtube_package: true,
+    // Google Drive — read-only safe
+    gdrive_search: true,
+    gdrive_list_folder: true,
+    gdrive_read_file: true,
+    // Music Studio & Streetlight Radio
+    music_generate: true,
+    music_list_library: true,
+    music_play_preview: true,
+    radio_station_status: true,
+    radio_station_start: false,
+    radio_station_open: true,
+    // Hardware Advisor & Failover — read-only safe
+    hardware_profile_inspect: true,
+    ai_failover_status: true,
+    // Clip Studio — inspection safe, yt-dlp install opt-in
+    clip_detect_highlights: true,
+    clip_create_short: true,
+    clip_batch_shorts: true,
+    clip_install_ytdlp: false,
+    clip_list_exports: true,
     // Reads a clip inside the user folder, writes the narrated result next to
     // it; spends the user's own Gemini free-tier quota, nothing else.
      media_narrate_clip: true,

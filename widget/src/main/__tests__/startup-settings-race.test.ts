@@ -9,15 +9,16 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'index.ts'), 'utf8');
 const start = source.indexOf('    // First-time hardware profile detection');
 const end = source.indexOf('\n  });', start);
 if (start < 0 || end < start) throw new Error('Startup hardware settings block not found');
-const runStartup = new Function('getSettings', 'detectGpuVram', 'applyHardwareProfile', 'saveSettings', 'mainWindow', 'console',
+const runStartup = new Function('getSettings', 'detectGpuVram', 'profileForVram', 'applyHardwareProfile', 'saveSettings', 'mainWindow', 'console',
   `return (async () => { ${source.slice(start, end)} })();`);
+const mockProfileForVram = (vramGB: number) => (vramGB <= 4 ? '4gb' : vramGB < 12 ? '8gb' : '16gb+');
 
 test('a slow startup hardware probe cannot undo completed setup or privacy edits', async () => {
   let settings: any = { firstRun: true, useCustomLLM: true };
   let finishProbe!: (gpu: any) => void;
   const detect = jest.fn(() => new Promise(resolve => { finishProbe = resolve; }));
   const save = jest.fn(next => { settings = next; });
-  const startup = runStartup(() => ({ ...settings }), detect, (value: any) => value, save, null, { log: jest.fn(), error: jest.fn() });
+  const startup = runStartup(() => ({ ...settings }), detect, mockProfileForVram, (value: any) => value, save, null, { log: jest.fn(), error: jest.fn() });
   expect(detect).toHaveBeenCalledTimes(1);
   settings = { firstRun: false, useCustomLLM: false, narrationEngine: 'kokoro' };
   finishProbe({ vramGB: 4, gpuName: 'Test GPU' });
@@ -30,7 +31,7 @@ test('a profile chosen during detection takes precedence over the startup defaul
   let finishProbe!: (gpu: any) => void;
   const detect = () => new Promise(resolve => { finishProbe = resolve; });
   const save = jest.fn();
-  const startup = runStartup(() => ({ ...settings }), detect, (value: any) => value, save, null, { log: jest.fn(), error: jest.fn() });
+  const startup = runStartup(() => ({ ...settings }), detect, mockProfileForVram, (value: any) => value, save, null, { log: jest.fn(), error: jest.fn() });
   settings = { hardwareProfile: '8gb', firstRun: false };
   finishProbe({ vramGB: 4, gpuName: 'Test GPU' });
   await startup;
