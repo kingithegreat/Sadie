@@ -471,7 +471,7 @@ describe('One-Click 1080p Storyboard Renderer', () => {
     });
 
     await expect(resolveVideoEncoder('/ffmpeg', 'nvenc')).resolves.toMatchObject({
-      encoder: 'libx264', preset: 'veryfast', fellBack: true,
+      encoder: 'libx264', preset: 'fast', fellBack: true,
     });
     expect(exec).toHaveBeenCalledTimes(1);
   });

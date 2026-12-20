@@ -15,8 +15,10 @@ jest.mock('child_process', () => ({
 // Mock fs.promises
 jest.mock('fs', () => ({
   promises: {
+    mkdtemp: jest.fn().mockResolvedValue('/tmp/homebot-code-mock'),
     writeFile: jest.fn().mockResolvedValue(undefined),
-    unlink: jest.fn().mockResolvedValue(undefined)
+    unlink: jest.fn().mockResolvedValue(undefined),
+    rm: jest.fn().mockResolvedValue(undefined),
   }
 }));
 

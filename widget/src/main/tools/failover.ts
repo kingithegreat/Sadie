@@ -7,6 +7,7 @@
 
 import { ToolDefinition, ToolHandler } from './types';
 import { inspectFailoverStatus } from '../llm-failover';
+import { getSettings } from '../config-manager';
 
 export const aiFailoverStatusDef: ToolDefinition = {
   name: 'ai_failover_status',
@@ -31,8 +32,6 @@ export const failoverToolDefs: ToolDefinition[] = [aiFailoverStatusDef];
 
 function readSettingsSafely(): Record<string, unknown> {
   try {
-    // Lazy require avoids crashing pure-Node unit tests where Electron isn't booted.
-    const { getSettings } = require('../config-manager') as typeof import('../config-manager');
     const loaded = getSettings?.();
     return loaded && typeof loaded === 'object'
       ? (loaded as unknown as Record<string, unknown>)

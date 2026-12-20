@@ -9,6 +9,7 @@
 
 import { ToolDefinition, ToolHandler } from './types';
 import { probeHardwareProfile } from '../hardware-probe';
+import { getSettings } from '../config-manager';
 
 export const hardwareProfileInspectDef: ToolDefinition = {
   name: 'hardware_profile_inspect',
@@ -37,8 +38,6 @@ function resolveConfiguredOllamaUrl(override?: unknown): string | undefined {
     return override.trim();
   }
   try {
-    // Lazy require avoids crashing pure-Node unit tests where Electron isn't booted.
-    const { getSettings } = require('../config-manager') as typeof import('../config-manager');
     const url = getSettings()?.ollamaUrl;
     return typeof url === 'string' && url.trim() ? url.trim() : undefined;
   } catch {

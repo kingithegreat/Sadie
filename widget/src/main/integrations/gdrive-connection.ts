@@ -7,7 +7,8 @@ import type {
   GoogleDriveFileContent,
   GoogleDriveFileItem,
 } from '../../shared/gdrive-connection';
-import { requestProviderEndpoint } from '../utils/provider-network-policy';
+import { loadIntegrationSecret, saveIntegrationSecret } from '../config-manager';
+import { assertProviderOnlineAccess, requestProviderEndpoint } from '../utils/provider-network-policy';
 
 export const GDRIVE_READONLY_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -828,11 +829,6 @@ let sharedDriveConnection: GoogleDriveConnection | undefined;
 /** Shared main-process Google Drive connection singleton (lazy-initialized). */
 export function getGoogleDriveConnection(): GoogleDriveConnection {
   if (!sharedDriveConnection) {
-    // Lazy require avoids loading Electron in isolated unit tests that instantiate GoogleDriveConnection directly.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { loadIntegrationSecret, saveIntegrationSecret } = require('../config-manager');
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const { assertProviderOnlineAccess } = require('../utils/provider-network-policy');
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { shell } = require('electron');
 
