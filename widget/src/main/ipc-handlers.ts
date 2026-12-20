@@ -3327,63 +3327,6 @@ EXAMPLE FORMAT:
     },
   );
 
-  // ---- Smart AI Auto-Failover & Speed Guard ----
-  ipcMain.handle('homebot:failover:status', async () => {
-    try {
-      const { inspectFailoverStatus } = await import('./llm-failover');
-      const status = await inspectFailoverStatus((getSettings() || {}) as unknown as Record<string, unknown>);
-      return { ok: true, ...status };
-    } catch (error: any) {
-      return { ok: false, error: error?.message || 'Could not inspect AI failover status.' };
-    }
-  });
-
-  // ---- One-Click YouTube Packaging & Thumbnail Studio ----
-  ipcMain.handle(
-    'homebot:packaging:generate',
-    async (_e, input: import('../shared/youtube-packaging').YouTubePackageInput) => {
-      try {
-        const { createYouTubePackage } = await import('./youtube-packaging');
-        const result = await createYouTubePackage(input);
-        return { ok: true, result };
-      } catch (error: any) {
-        return { ok: false, error: error?.message || 'Could not generate YouTube package.' };
-      }
-    },
-  );
-
-  // ---- Native Video File Picker for Clip Studio & YouTube Packaging ----
-  ipcMain.handle('homebot:media:pick-video', async () => {
-    try {
-      const { dialog } = await import('electron');
-      const { isWithinHomeDir } = await import('./utils/home-boundary');
-      const videosDir = path.join(os.homedir(), 'Videos');
-      const defaultPath = fs.existsSync(videosDir) ? videosDir : os.homedir();
-      const choice = await dialog.showOpenDialog({
-        title: 'Choose a local video file',
-        defaultPath,
-        properties: ['openFile'],
-        filters: [
-          { name: 'Video Files', extensions: ['mp4', 'mov', 'mkv', 'webm', 'm4v', 'avi'] },
-          { name: 'All Files', extensions: ['*'] },
-        ],
-      });
-      if (choice.canceled || !choice.filePaths[0]) {
-        return { ok: true, cancelled: true };
-      }
-      const resolved = fs.realpathSync(choice.filePaths[0]);
-      if (!isWithinHomeDir(resolved, fs.realpathSync(os.homedir()))) {
-        return {
-          ok: false,
-          error: 'Please choose a video inside your user folder (e.g. Videos, Downloads, or Desktop).',
-        };
-      }
-      return { ok: true, filePath: resolved };
-    } catch (error: any) {
-      return { ok: false, error: error?.message || 'Could not open video file picker.' };
-    }
-  });
-
   // ---- Hardwood Breakdown — Native NBA 3D Studio ----
   const safeNbaProjectRoot = (raw?: string): string | undefined => {
     if (!raw || typeof raw !== 'string' || !raw.trim()) return undefined;
@@ -3527,6 +3470,63 @@ EXAMPLE FORMAT:
       return { ok: true, url };
     } catch (error: any) {
       return { ok: false, error: error?.message || 'Could not open NBA Studio Dashboard.' };
+    }
+  });
+
+  // ---- Smart AI Auto-Failover & Speed Guard ----
+  ipcMain.handle('homebot:failover:status', async () => {
+    try {
+      const { inspectFailoverStatus } = await import('./llm-failover');
+      const status = await inspectFailoverStatus((getSettings() || {}) as unknown as Record<string, unknown>);
+      return { ok: true, ...status };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Could not inspect AI failover status.' };
+    }
+  });
+
+  // ---- One-Click YouTube Packaging & Thumbnail Studio ----
+  ipcMain.handle(
+    'homebot:packaging:generate',
+    async (_e, input: import('../shared/youtube-packaging').YouTubePackageInput) => {
+      try {
+        const { createYouTubePackage } = await import('./youtube-packaging');
+        const result = await createYouTubePackage(input);
+        return { ok: true, result };
+      } catch (error: any) {
+        return { ok: false, error: error?.message || 'Could not generate YouTube package.' };
+      }
+    },
+  );
+
+  // ---- Native Video File Picker for Clip Studio & YouTube Packaging ----
+  ipcMain.handle('homebot:media:pick-video', async () => {
+    try {
+      const { dialog } = await import('electron');
+      const { isWithinHomeDir } = await import('./utils/home-boundary');
+      const videosDir = path.join(os.homedir(), 'Videos');
+      const defaultPath = fs.existsSync(videosDir) ? videosDir : os.homedir();
+      const choice = await dialog.showOpenDialog({
+        title: 'Choose a local video file',
+        defaultPath,
+        properties: ['openFile'],
+        filters: [
+          { name: 'Video Files', extensions: ['mp4', 'mov', 'mkv', 'webm', 'm4v', 'avi'] },
+          { name: 'All Files', extensions: ['*'] },
+        ],
+      });
+      if (choice.canceled || !choice.filePaths[0]) {
+        return { ok: true, cancelled: true };
+      }
+      const resolved = fs.realpathSync(choice.filePaths[0]);
+      if (!isWithinHomeDir(resolved, fs.realpathSync(os.homedir()))) {
+        return {
+          ok: false,
+          error: 'Please choose a video inside your user folder (e.g. Videos, Downloads, or Desktop).',
+        };
+      }
+      return { ok: true, filePath: resolved };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Could not open video file picker.' };
     }
   });
 
