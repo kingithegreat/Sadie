@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { closeElectronApp } from './helpers/closeApp';
 import { launchElectronApp } from './launchElectron';
 import { waitForAppReady } from './helpers/appReady';
 
@@ -14,7 +15,9 @@ function makeTempProfile() {
 
 function seedConfig(dir: string) {
   const confDir = path.join(dir, 'config');
-  fs.mkdirSync(confDir, { recursive: true });
+  // These UI scenarios do not need external MCP processes on startup.
+  fs.mkdirSync(path.join(dir, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'config', 'mcp-servers.json'), JSON.stringify({ servers: [] }));
   fs.writeFileSync(
     path.join(confDir, 'user-settings.json'),
     JSON.stringify({
@@ -68,7 +71,7 @@ test.describe('Mode switching', () => {
     await expect(chatBtn).toHaveClass(/active/);
     await expect(more).not.toContainText('Docs');
 
-    await app.close();
+    await closeElectronApp(app);
   });
 
   test('chat mode shows message input', async () => {
@@ -90,6 +93,6 @@ test.describe('Mode switching', () => {
     await page.locator('button.mode-btn', { hasText: 'Chat' }).click();
     await expect(page.getByLabel('Message HomeBot')).toBeVisible();
 
-    await app.close();
+    await closeElectronApp(app);
   });
 });

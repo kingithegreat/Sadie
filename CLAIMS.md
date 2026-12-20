@@ -1443,5 +1443,5 @@ CPU ONNX Runtime binaries remain bundled; all nine E2E shards, required contexts
 tests, retries and timeouts are unchanged. No product code, lockfiles, paid
 providers, or owner-profile changes. Released on merge.
 
-## Codex 21 Dec 2026 | Active | claude/windows-ci-baseline
-CI integration of the existing Studio adapters and Windows fixtures, #520 repair, independent #521/#519/#518 triage and isolated Windows build. No owner data, signing, publishing or shared rig work.
+## Codex 21 Dec 2026 | Released | claude/windows-ci-baseline
+CI integration of the existing Studio adapters and Windows fixtures, #520 repair, independent #521/#519/#518 triage and isolated Windows build. No owner data, signing, publishing or shared rig work. Baseline #523, Hub #520 and NBA #521 use separate repair worktrees. Keep #519 and #518 with their draft owners. Check live CI before merging.

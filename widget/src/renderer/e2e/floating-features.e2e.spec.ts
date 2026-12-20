@@ -20,12 +20,15 @@ import { test, expect } from '@playwright/test';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
+import { closeElectronApp } from './helpers/closeApp';
 import { launchElectronApp } from './launchElectron';
 import { waitForAppReady } from './helpers/appReady';
 
 function makeTempProfile() {
   const base = path.join(os.tmpdir(), `homebot-fab-${Date.now()}`);
+  // These UI scenarios do not need external MCP processes on startup.
   fs.mkdirSync(path.join(base, 'config'), { recursive: true });
+  fs.writeFileSync(path.join(base, 'config', 'mcp-servers.json'), JSON.stringify({ servers: [] }));
   fs.writeFileSync(
     path.join(base, 'config', 'user-settings.json'),
     JSON.stringify({ firstRun: false, telemetryEnabled: false, theme: 'dark' }, null, 2),
@@ -104,7 +107,7 @@ test.describe('floating feature buttons', () => {
     });
     expect(inFlow).toBe(tracks);
 
-    await app.close();
+    await closeElectronApp(app);
   });
 
   test('the voice panel opens when its button is clicked', async () => {
@@ -119,6 +122,6 @@ test.describe('floating feature buttons', () => {
     await expect(page.locator('.voice-conversation-overlay, .voice-conversation, [class*="voice"]').first())
       .toBeVisible({ timeout: 10_000 });
 
-    await app.close();
+    await closeElectronApp(app);
   });
 });
