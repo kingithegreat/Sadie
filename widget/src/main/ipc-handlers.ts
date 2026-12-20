@@ -3489,6 +3489,47 @@ EXAMPLE FORMAT:
     }
   });
 
+  ipcMain.handle(
+    'homebot:nba-studio:command',
+    async (
+      _e,
+      args: {
+        command: string;
+        options?: import('../shared/nba-studio').NbaStudioCommandOptions;
+      },
+    ) => {
+      try {
+        const { runNbaStudioCommand } = await import('./nba-studio');
+        return await runNbaStudioCommand(String(args?.command || ''), args?.options);
+      } catch (error: any) {
+        return { ok: false, error: error?.message || 'Failed to run NBA Studio command.' };
+      }
+    },
+  );
+
+  ipcMain.handle(
+    'homebot:nba-studio:generate-today',
+    async (_e, options?: import('../shared/nba-studio').NbaStudioCommandOptions) => {
+      try {
+        const { generateTodayNbaShow } = await import('./nba-studio');
+        return await generateTodayNbaShow(options);
+      } catch (error: any) {
+        return { ok: false, error: error?.message || "Failed to generate today's NBA show." };
+      }
+    },
+  );
+
+  ipcMain.handle('homebot:nba-studio:open-dashboard', async (_e, apiUrl?: string) => {
+    try {
+      const { resolveNbaStudioApiUrl } = await import('./nba-studio');
+      const url = resolveNbaStudioApiUrl(apiUrl);
+      await shell.openExternal(url);
+      return { ok: true, url };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Could not open NBA Studio Dashboard.' };
+    }
+  });
+
   // Mark registration complete
   (global as any).__homebot_ipc_registered = true;
   if (isDevelopment) {

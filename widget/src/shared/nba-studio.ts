@@ -164,6 +164,25 @@ export interface NbaStudioState {
 }
 
 export const NBA_SHOW_BIBLE_PILL = 'Steph = GOAT 🐐 · Respect LeBron 👑';
+export const NBA_STUDIO_DEFAULT_API_URL = 'http://127.0.0.1:8787';
+
+export interface NbaStudioCommandOptions {
+  episodeId?: string;
+  intensity?: 'family' | 'youtube' | 'savage' | 'adult';
+  allowFixtureFallback?: boolean;
+  apiUrl?: string;
+  token?: string;
+}
+
+export interface NbaStudioCommandResult {
+  ok: boolean;
+  action?: string;
+  command?: string;
+  episodeId?: string;
+  summary?: string;
+  data?: Record<string, unknown>;
+  error?: string;
+}
 
 export const NBA_SET_OPTIONS: ReadonlyArray<{
   id: NbaSetId;

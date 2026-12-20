@@ -754,6 +754,18 @@ export interface ElectronAPI {
     path?: string;
     error?: string;
   }>;
+  nbaStudioCommand?: (
+    command: string,
+    options?: import('./nba-studio').NbaStudioCommandOptions,
+  ) => Promise<import('./nba-studio').NbaStudioCommandResult>;
+  nbaStudioGenerateToday?: (
+    options?: import('./nba-studio').NbaStudioCommandOptions,
+  ) => Promise<import('./nba-studio').NbaStudioCommandResult>;
+  nbaStudioOpenDashboard?: (apiUrl?: string) => Promise<{
+    ok: boolean;
+    url?: string;
+    error?: string;
+  }>;
   mediaParseFeed?: (url: string) => Promise<{
     ok: boolean;
     feed?: {

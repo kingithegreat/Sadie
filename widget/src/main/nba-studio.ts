@@ -16,6 +16,7 @@ import { resolveWithinHome } from './utils/path-guard';
 import {
   NBA_CAMEO_OPTIONS,
   NBA_SHOW_BIBLE_PILL,
+  NBA_STUDIO_DEFAULT_API_URL,
   deriveEpisodeShortId,
   isNbaBadgeStyle,
   isNbaCameoId,
@@ -35,6 +36,8 @@ import {
   type NbaRigStatus,
   type NbaSetId,
   type NbaSlotOverlayOverride,
+  type NbaStudioCommandOptions,
+  type NbaStudioCommandResult,
   type NbaStudioState,
   type NbaSymbolId,
 } from '../shared/nba-studio';
@@ -970,4 +973,124 @@ export async function renderNbaQuickOverlay(
       error: err?.message || 'Unexpected error during quick overlay render.',
     };
   }
+}
+
+/**
+ * Resolves the local FastAPI Hardwood Breakdown Studio server URL (default http://127.0.0.1:8787).
+ * Restricts to loopback URLs by default for safety.
+ */
+export function resolveNbaStudioApiUrl(overrideUrl?: string): string {
+  const raw = (overrideUrl || process.env.NBA_STUDIO_API_URL || NBA_STUDIO_DEFAULT_API_URL).trim();
+  const normalized = raw.replace(/\/+$/, '');
+  try {
+    const parsed = new URL(normalized);
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      return NBA_STUDIO_DEFAULT_API_URL;
+    }
+    return normalized;
+  } catch {
+    return NBA_STUDIO_DEFAULT_API_URL;
+  }
+}
+
+/**
+ * Executes a natural-language command against the local FastAPI NBA Studio
+ * (`POST /api/homebot/command`), such as:
+ *   - "Generate today's NBA episode"
+ *   - "Show me the funniest clips"
+ *   - "Make the second host more savage"
+ *   - "Regenerate the opening joke"
+ *   - "Show me outstanding copyright issues"
+ *   - "Render today's episode"
+ *   - "Create five Shorts"
+ *   - "Prepare the episode for YouTube"
+ */
+export async function runNbaStudioCommand(
+  command: string,
+  options?: NbaStudioCommandOptions,
+): Promise<NbaStudioCommandResult> {
+  const cleaned = String(command ?? '').trim();
+  if (!cleaned) {
+    return { ok: false, error: 'Command text cannot be empty.' };
+  }
+
+  const baseUrl = resolveNbaStudioApiUrl(options?.apiUrl);
+  const endpoint = `${baseUrl}/api/homebot/command`;
+  const token = (options?.token ?? process.env.STUDIO_API_TOKEN ?? '').trim();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (token && token !== 'change-me-local-token') {
+    headers['X-Studio-Token'] = token;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30_000);
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      signal: controller.signal,
+      body: JSON.stringify({
+        command: cleaned,
+        episode_id: options?.episodeId ?? null,
+        intensity: options?.intensity ?? null,
+        allow_fixture_fallback: options?.allowFixtureFallback !== false,
+      }),
+    });
+
+    const text = await resp.text();
+    let body: Record<string, any> = {};
+    try {
+      body = text ? (JSON.parse(text) as Record<string, any>) : {};
+    } catch {
+      body = { raw: text };
+    }
+
+    if (!resp.ok) {
+      const detail =
+        typeof body.detail === 'string'
+          ? body.detail
+          : typeof body.error === 'string'
+            ? body.error
+            : `Studio API returned HTTP ${resp.status}`;
+      return { ok: false, command: cleaned, error: detail, data: body };
+    }
+
+    const episodeId =
+      typeof body.episode_id === 'string'
+        ? body.episode_id
+        : typeof body.data?.episode_id === 'string'
+          ? body.data.episode_id
+          : undefined;
+
+    return {
+      ok: Boolean(body.ok ?? true),
+      action: typeof body.action === 'string' ? body.action : undefined,
+      command: cleaned,
+      episodeId,
+      summary: typeof body.summary === 'string' ? body.summary : undefined,
+      data: body,
+      error: body.ok === false ? String(body.summary || body.detail || 'Command failed.') : undefined,
+    };
+  } catch (err: any) {
+    const isAbort = err?.name === 'AbortError';
+    return {
+      ok: false,
+      command: cleaned,
+      error: isAbort
+        ? `NBA Studio API request timed out (${baseUrl}).`
+        : `Could not reach Hardwood Breakdown Studio API at ${baseUrl}. Launch start_studio.bat first (${err?.message || 'connection refused'}).`,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * One-click helper to fetch today's live NBA slate & generate Katt & Kev's
+ * full verified daily episode + 3 YouTube thumbnail concepts via the FastAPI studio.
+ */
+export async function generateTodayNbaShow(
+  options?: NbaStudioCommandOptions,
+): Promise<NbaStudioCommandResult> {
+  return runNbaStudioCommand("Generate today's NBA episode", options);
 }

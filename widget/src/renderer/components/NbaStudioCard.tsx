@@ -59,6 +59,8 @@ export const NbaStudioCard: React.FC<NbaStudioCardProps> = ({ compact = false })
   const [busySlotId, setBusySlotId] = useState<string | null>(null);
   const [overlayBusySlotId, setOverlayBusySlotId] = useState<string | null>(null);
   const [renderingEpisode, setRenderingEpisode] = useState<boolean>(false);
+  const [studioApiBusy, setStudioApiBusy] = useState<boolean>(false);
+  const [nlCommand, setNlCommand] = useState<string>('');
 
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string>('');
@@ -353,6 +355,72 @@ export const NbaStudioCard: React.FC<NbaStudioCardProps> = ({ compact = false })
     }
   }, [api]);
 
+  const handleGenerateTodayLiveShow = useCallback(async () => {
+    setStudioApiBusy(true);
+    setErrorMessage('');
+    setStatusMessage("Fetching live NBA slate & generating today's Hardwood Breakdown show…");
+    try {
+      const res = await api?.nbaStudioGenerateToday?.({
+        intensity: 'youtube',
+        allowFixtureFallback: true,
+      });
+      if (res?.ok) {
+        setStatusMessage(res.summary || `Generated live NBA episode (${res.episodeId || 'ready'})!`);
+        await refreshState(true);
+      } else {
+        setStatusMessage('');
+        setErrorMessage(res?.error || "Could not generate today's NBA show. Is start_studio.bat running?");
+      }
+    } catch (err: any) {
+      setStatusMessage('');
+      setErrorMessage(err?.message || "Failed to generate today's NBA show.");
+    } finally {
+      setStudioApiBusy(false);
+    }
+  }, [api, refreshState]);
+
+  const handleOpenFullDashboard = useCallback(async () => {
+    setErrorMessage('');
+    try {
+      const res = await api?.nbaStudioOpenDashboard?.();
+      if (res?.ok) {
+        setStatusMessage(`Opened Full NBA Studio Dashboard (${res.url || 'http://127.0.0.1:8787'}).`);
+      } else if (res?.error) {
+        setErrorMessage(res.error);
+      }
+    } catch (err: any) {
+      setErrorMessage(err?.message || 'Could not open Full Studio Dashboard.');
+    }
+  }, [api]);
+
+  const handleRunStudioCommand = useCallback(
+    async (cmdText: string) => {
+      const cleaned = cmdText.trim();
+      if (!cleaned) return;
+      setStudioApiBusy(true);
+      setErrorMessage('');
+      setStatusMessage(`Running Studio command: "${cleaned}"…`);
+      try {
+        const res = await api?.nbaStudioCommand?.(cleaned, {
+          episodeId: currentEpisode?.episodeId,
+        });
+        if (res?.ok) {
+          setStatusMessage(res.summary || `Studio command "${cleaned}" completed.`);
+          await refreshState(true);
+        } else {
+          setStatusMessage('');
+          setErrorMessage(res?.error || `Studio command failed: "${cleaned}"`);
+        }
+      } catch (err: any) {
+        setStatusMessage('');
+        setErrorMessage(err?.message || 'Studio command request failed.');
+      } finally {
+        setStudioApiBusy(false);
+      }
+    },
+    [api, currentEpisode, refreshState],
+  );
+
   const handleOpenFile = useCallback(
     async (filePath: string) => {
       try {
@@ -375,7 +443,7 @@ export const NbaStudioCard: React.FC<NbaStudioCardProps> = ({ compact = false })
     [api],
   );
 
-  const isAnyBusy = renderingEpisode || busySlotId !== null || overlayBusySlotId !== null;
+  const isAnyBusy = renderingEpisode || studioApiBusy || busySlotId !== null || overlayBusySlotId !== null;
 
   const inputStyle: React.CSSProperties = {
     width: '100%',
@@ -957,6 +1025,23 @@ export const NbaStudioCard: React.FC<NbaStudioCardProps> = ({ compact = false })
             type="button"
             className="ms-btn ms-btn--primary"
             style={{
+              padding: '7px 14px',
+              fontSize: '0.8rem',
+              fontWeight: 800,
+              background: 'linear-gradient(135deg, #f97316, #eab308)',
+              borderColor: '#fde047',
+              color: '#0f172a',
+            }}
+            disabled={isAnyBusy}
+            onClick={() => void handleGenerateTodayLiveShow()}
+          >
+            {studioApiBusy ? '🏀 Generating Live Show…' : "🏀 Generate Today's Show (Live NBA)"}
+          </button>
+
+          <button
+            type="button"
+            className="ms-btn ms-btn--primary"
+            style={{
               padding: '7px 16px',
               fontSize: '0.8rem',
               fontWeight: 800,
@@ -973,10 +1058,53 @@ export const NbaStudioCard: React.FC<NbaStudioCardProps> = ({ compact = false })
           <button
             type="button"
             className="ms-btn"
+            style={{ padding: '7px 12px', fontSize: '0.75rem', fontWeight: 700 }}
+            onClick={() => void handleOpenFullDashboard()}
+          >
+            🌐 Open Full Studio Dashboard (localhost:8787)
+          </button>
+
+          <button
+            type="button"
+            className="ms-btn"
             style={{ padding: '7px 12px', fontSize: '0.75rem', fontWeight: 600 }}
             onClick={() => void handleOpenOutputFolder()}
           >
             📁 Open Output Folder
+          </button>
+        </div>
+
+        {/* FastAPI Studio Natural-Language Command Bar */}
+        <div
+          style={{
+            width: '100%',
+            display: 'flex',
+            gap: 6,
+            marginTop: 6,
+            flexWrap: 'wrap',
+            alignItems: 'center',
+          }}
+        >
+          <input
+            type="text"
+            value={nlCommand}
+            onChange={(e) => setNlCommand(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && nlCommand.trim() && !isAnyBusy) {
+                void handleRunStudioCommand(nlCommand);
+              }
+            }}
+            placeholder='Ask NBA Studio: "Regenerate the opening joke", "Create five Shorts", "Show me outstanding copyright issues"'
+            style={{ ...inputStyle, flex: 1, minWidth: 220 }}
+          />
+          <button
+            type="button"
+            className="ms-btn"
+            style={{ padding: '6px 12px', fontSize: '0.74rem', fontWeight: 700 }}
+            disabled={isAnyBusy || !nlCommand.trim()}
+            onClick={() => void handleRunStudioCommand(nlCommand)}
+          >
+            🤖 Run Studio Command
           </button>
         </div>
 

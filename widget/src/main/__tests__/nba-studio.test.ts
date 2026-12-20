@@ -4,11 +4,14 @@ import * as path from 'path';
 import {
   assignNbaClipSlot,
   buildNbaRenderOverrideConfig,
+  generateTodayNbaShow,
   getNbaStudioState,
   removeNbaClipSlot,
   renderNbaEpisode,
   renderNbaQuickOverlay,
   resolveEpisodeClipsDir,
+  resolveNbaStudioApiUrl,
+  runNbaStudioCommand,
   writeNbaRenderOverrideConfig,
 } from '../nba-studio';
 import {
@@ -382,6 +385,50 @@ print("OVERLAY_OK")
       );
     } finally {
       fixture.cleanup();
+    }
+  });
+
+  test('resolveNbaStudioApiUrl, runNbaStudioCommand, and generateTodayNbaShow call FastAPI studio cleanly', async () => {
+    expect(resolveNbaStudioApiUrl()).toBe('http://127.0.0.1:8787');
+    expect(resolveNbaStudioApiUrl('http://127.0.0.1:9000/')).toBe('http://127.0.0.1:9000');
+
+    const origFetch = global.fetch;
+    const mockFetch = jest.fn(async (_url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body || '{}'));
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            ok: true,
+            action: 'generate_episode',
+            episode_id: 'ep_20261219_youtube',
+            summary: `Executed: ${body.command}`,
+          }),
+      } as unknown as Response;
+    });
+    (global as any).fetch = mockFetch;
+
+    try {
+      const res = await generateTodayNbaShow({
+        apiUrl: 'http://127.0.0.1:8787',
+        token: 'secret-local-token',
+        intensity: 'savage',
+      });
+      expect(res.ok).toBe(true);
+      expect(res.action).toBe('generate_episode');
+      expect(res.episodeId).toBe('ep_20261219_youtube');
+      expect(res.summary).toContain("Generate today's NBA episode");
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      const [calledUrl, calledInit] = mockFetch.mock.calls[0];
+      expect(calledUrl).toBe('http://127.0.0.1:8787/api/homebot/command');
+      expect((calledInit?.headers as Record<string, string>)['X-Studio-Token']).toBe('secret-local-token');
+
+      const emptyRes = await runNbaStudioCommand('   ');
+      expect(emptyRes.ok).toBe(false);
+      expect(emptyRes.error).toContain('cannot be empty');
+    } finally {
+      (global as any).fetch = origFetch;
     }
   });
 });
