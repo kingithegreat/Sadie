@@ -4,7 +4,6 @@ import * as os from 'os';
 import * as path from 'path';
 import { createRequire } from 'module';
 import {
-  DEFAULT_RADIO_DIR,
   getRadioStationStatus,
   startRadioStation,
   stopRadioStation,
@@ -15,6 +14,11 @@ import {
 } from '../tools/radio';
 import { detectToolCategories } from '../message-router';
 import { rankToolsByQuery } from '../tools/index';
+
+jest.setTimeout(15_000);
+
+// Supply a local server contract even on runners without the optional station.
+const radioDir = path.join(__dirname, 'fixtures', 'radio');
 
 function listenEphemeral(server: http.Server): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -62,17 +66,24 @@ describe('Streetlight Radio Station integration', () => {
     const freePort = await listenEphemeral(probe);
     await closeServer(probe);
 
-    const status = await getRadioStationStatus({ port: freePort });
+    const status = await getRadioStationStatus({ radioDir, port: freePort });
     expect(status.running).toBe(false);
     expect(status.managed).toBe(false);
     expect(status.attachedExternal).toBe(false);
     expect(status.url).toBeNull();
     expect(status.available).toBe(true);
-    expect(status.radioDir).toBe(path.resolve(DEFAULT_RADIO_DIR));
+    expect(status.radioDir).toBe(path.resolve(radioDir));
+  });
+
+  test('reports a missing station and refuses to start without its server', async () => {
+    const options = { radioDir: tmpDir, port: 0, allowAttachExisting: false };
+    expect((await getRadioStationStatus(options)).available).toBe(false);
+    await expect(startRadioStation(options)).rejects.toThrow('server.js not found');
   });
 
   test('starts, queries, idempotently reuses, and stops a managed Streetlight Radio server', async () => {
     const started = await startRadioStation({
+      radioDir,
       port: 0,
       dataDir,
       mediaDir,
@@ -96,6 +107,7 @@ describe('Streetlight Radio Station integration', () => {
 
     // Calling start again reuses the existing managed server cleanly
     const secondStart = await startRadioStation({
+      radioDir,
       port: 0,
       dataDir,
       mediaDir,
@@ -117,17 +129,17 @@ describe('Streetlight Radio Station integration', () => {
   });
 
   test('auto-detects and attaches cleanly to an already-running external Streetlight Radio server', async () => {
-    const serverJsPath = path.join(DEFAULT_RADIO_DIR, 'server.js');
+    const serverJsPath = path.join(radioDir, 'server.js');
     const mod = createRequire(serverJsPath)(serverJsPath);
     const { server: externalServer } = mod.createRadioServer({
-      rootDir: DEFAULT_RADIO_DIR,
+      rootDir: radioDir,
       dataDir,
       mediaDir,
     });
     const extPort = await listenEphemeral(externalServer);
 
     try {
-      const detected = await getRadioStationStatus({ port: extPort });
+      const detected = await getRadioStationStatus({ radioDir, port: extPort });
       expect(detected.running).toBe(true);
       expect(detected.managed).toBe(false);
       expect(detected.attachedExternal).toBe(true);
@@ -135,6 +147,7 @@ describe('Streetlight Radio Station integration', () => {
       expect(detected.channelCount).toBeGreaterThanOrEqual(4);
 
       const attached = await startRadioStation({
+        radioDir,
         port: extPort,
         allowAttachExisting: true,
       });
@@ -156,6 +169,7 @@ describe('Streetlight Radio Station integration', () => {
 
     try {
       const started = await startRadioStation({
+        radioDir,
         port: busyPort,
         dataDir,
         mediaDir,

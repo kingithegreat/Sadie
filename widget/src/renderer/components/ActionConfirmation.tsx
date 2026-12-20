@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
-
-
+import { OverlayPortal } from './anchoredOverlay';
 
 interface ActionConfirmationProps {
   actionSummary: string;
@@ -37,50 +36,52 @@ const ActionConfirmation: React.FC<ActionConfirmationProps> = ({
   }, [onReject]);
 
   return (
-    <div className="confirmation-overlay">
-      <div className="confirmation-modal">
-        <div className="confirmation-header">
-          <h2>{title}</h2>
-        </div>
-
-        <div className="confirmation-body">
-          <p className="confirmation-message">
-            {message}
-          </p>
-
-          <div className="action-summary">
-            <strong>Action:</strong>
-            <p>{actionSummary}</p>
+    <OverlayPortal>
+      <div className="confirmation-overlay">
+        <div className="confirmation-modal">
+          <div className="confirmation-header">
+            <h2>{title}</h2>
           </div>
 
-          {warnings && warnings.length > 0 && (
-            <div className="warnings">
-              <strong>Warnings:</strong>
-              <ul>
-                {warnings.map((warning, index) => (
-                  <li key={index}>{warning}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
+          <div className="confirmation-body">
+            <p className="confirmation-message">
+              {message}
+            </p>
 
-        <div className="confirmation-actions">
-          <button
-            className="button button-cancel"
-            onClick={onReject}
-          >
-            {rejectLabel}
-          </button>
-          <button
-            className="button button-confirm"
-            onClick={onConfirm}
-          >
-            {confirmLabel}
-          </button>
+            <div className="action-summary">
+              <strong>Action:</strong>
+              <p>{actionSummary}</p>
+            </div>
+
+            {warnings && warnings.length > 0 && (
+              <div className="warnings">
+                <strong>Warnings:</strong>
+                <ul>
+                  {warnings.map((warning, index) => (
+                    <li key={index}>{warning}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
+          <div className="confirmation-actions">
+            <button
+              className="button button-cancel"
+              onClick={onReject}
+            >
+              {rejectLabel}
+            </button>
+            <button
+              className="button button-confirm"
+              onClick={onConfirm}
+            >
+              {confirmLabel}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </OverlayPortal>
   );
 };
 

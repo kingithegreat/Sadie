@@ -146,6 +146,7 @@ function colorGradeFilterFor(grade: ClipColorGrade): string | null {
  * and audio tempo filter string for a clip render.
  */
 export function buildClipFilterGraph(opts: {
+  fontOption?: string;
   framing: ClipFramingMode;
   colorGrade: ClipColorGrade;
   paceMultiplier: number;
@@ -186,7 +187,7 @@ export function buildClipFilterGraph(opts: {
     const fontSize = isVertical ? 44 : 40;
     const yPos = isVertical ? 150 : 64;
     postSteps.push(
-      `drawtext=expansion=none:text='${hookText}':fontcolor=white:fontsize=${fontSize}:x=(w-text_w)/2:y=${yPos}:box=1:boxcolor=black@0.68:boxborderw=18:shadowcolor=black@0.6:shadowx=2:shadowy=2`,
+      `drawtext=expansion=none:text='${hookText}'${opts.fontOption ?? ''}:fontcolor=white:fontsize=${fontSize}:x=(w-text_w)/2:y=${yPos}:box=1:boxcolor=black@0.68:boxborderw=18:shadowcolor=black@0.6:shadowx=2:shadowy=2`,
     );
   }
 
@@ -196,7 +197,7 @@ export function buildClipFilterGraph(opts: {
     const fontSize = isVertical ? 26 : 24;
     const yMargin = isVertical ? 170 : 64;
     postSteps.push(
-      `drawtext=expansion=none:text='${creditText}':fontcolor=white@0.92:fontsize=${fontSize}:x=w-text_w-40:y=h-text_h-${yMargin}:box=1:boxcolor=black@0.52:boxborderw=10`,
+      `drawtext=expansion=none:text='${creditText}'${opts.fontOption ?? ''}:fontcolor=white@0.92:fontsize=${fontSize}:x=w-text_w-40:y=h-text_h-${yMargin}:box=1:boxcolor=black@0.52:boxborderw=10`,
     );
   }
 

@@ -69,6 +69,7 @@ for (const format of ['png', 'jpeg', 'corrupt'] as const) {
         imageBytes = Buffer.from(base64, 'base64');
       }
       await page.locator('button.mode-btn', { hasText: 'Studio' }).click();
+      await page.locator('.ms-advanced-tabs-summary').click();
       await page.getByRole('tab', { name: /Movie Router/ }).click();
       const run = page.locator('.ms-movie-project-item').filter({ hasText: projectId })
         .getByRole('button', { name: /Route & Generate/ });

@@ -196,6 +196,7 @@ test.describe('First-run onboarding and config persistence', () => {
       await key.fill('fixture-key-A');
       await modal.getByRole('button', { name: 'Prepare service', exact: true }).click();
       await expect.poll(() => app.evaluate(() => (globalThis as any).firstRunRaceFixture.requests.length)).toBe(1);
+      await modal.locator('.wizard-more-providers summary').click();
       await modal.getByRole('button', { name: 'OpenAI', exact: true }).click();
       await key.fill('fixture-key-B');
       await key.press('Enter');
@@ -231,11 +232,15 @@ test.describe('First-run onboarding and config persistence', () => {
       const encryptionAvailable = await app.evaluate(({ safeStorage }) => safeStorage.isEncryptionAvailable());
       if (encryptionAvailable) {
         expect(persisted.customLLM.apiKey).toMatch(/^enc:v1:/);
-        expect(persisted.customLLM.apiKey).not.toBe('fixture-key-B');
+        // Check only the dummy value in this test's disposable profile. The
+        // renderer must never receive the cleartext value via getSettings.
+        expect(await app.evaluate(({ safeStorage }, stored: string) =>
+          safeStorage.decryptString(Buffer.from(stored.slice('enc:v1:'.length), 'base64')) === 'fixture-key-B',
+        persisted.customLLM.apiKey)).toBe(true);
       } else expect(persisted.customLLM.apiKey).toBe('fixture-key-B');
       const loaded = await page.evaluate(() => window.electron.getSettings());
-      expect(loaded.customLLM).toMatchObject({ provider: 'openai', model: 'fixture-current-model', apiKey: 'fixture-key-B' });
-      evidence.persistence = { provider: persisted.customLLM.provider, model: persisted.customLLM.model, encryptionAvailable, loadedDummyKeyMatches: loaded.customLLM?.apiKey === 'fixture-key-B' };
+      expect(loaded.customLLM).toMatchObject({ provider: 'openai', model: 'fixture-current-model', apiKey: '••••••••ey-B' });
+      evidence.persistence = { provider: persisted.customLLM.provider, model: persisted.customLLM.model, encryptionAvailable, loadedDummyKeyMasked: loaded.customLLM?.apiKey === '••••••••ey-B' };
       evidence.fixture = await app.evaluate(({ ipcMain }) => {
         const state = (globalThis as any).firstRunRaceFixture;
         return { active: (ipcMain as any)._invokeHandlers.get('homebot:list-custom-llm-models') === state.fixture,
