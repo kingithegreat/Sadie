@@ -3384,6 +3384,63 @@ EXAMPLE FORMAT:
     }
   });
 
+  // ---- Multi-Project Orchestrator (aden-hub/projects.yaml) ----
+  ipcMain.handle('homebot:projects:snapshot', async (_e, opts?: { probeHealth?: boolean }) => {
+    try {
+      const { getProjectOrchestratorSnapshot } = await import('./project-orchestrator');
+      const snapshot = await getProjectOrchestratorSnapshot({ probeHealth: opts?.probeHealth !== false });
+      return { ok: true, snapshot };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Could not load project orchestrator snapshot.' };
+    }
+  });
+
+  ipcMain.handle(
+    'homebot:projects:update',
+    async (_e, args: { query: string; patch: import('../shared/project-orchestrator').ProjectUpdatePatch }) => {
+      try {
+        const { updateProjectRecord } = await import('./project-orchestrator');
+        return updateProjectRecord(String(args?.query || ''), args?.patch || {});
+      } catch (error: any) {
+        return { ok: false, error: error?.message || 'Could not update project.' };
+      }
+    },
+  );
+
+  ipcMain.handle(
+    'homebot:projects:add',
+    async (_e, input: Partial<import('../shared/project-orchestrator').ProjectRecord> & { id: string; name: string }) => {
+      try {
+        const { addProjectRecord } = await import('./project-orchestrator');
+        return addProjectRecord(input);
+      } catch (error: any) {
+        return { ok: false, error: error?.message || 'Could not add project.' };
+      }
+    },
+  );
+
+  ipcMain.handle(
+    'homebot:projects:dispatch',
+    async (_e, args: { action: import('../shared/project-orchestrator').ProjectOrchestratorAction; project?: string }) => {
+      try {
+        const { dispatchProjectAction } = await import('./project-orchestrator');
+        return await dispatchProjectAction(args?.action, args?.project);
+      } catch (error: any) {
+        return { ok: false, action: args?.action, message: 'Action failed', error: error?.message || 'Could not dispatch project action.' };
+      }
+    },
+  );
+
+  ipcMain.handle('homebot:projects:briefing', async () => {
+    try {
+      const { generateCrossProjectBriefing } = await import('./project-orchestrator');
+      const data = await generateCrossProjectBriefing();
+      return { ok: true, ...data };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Could not generate cross-project briefing.' };
+    }
+  });
+
   // Mark registration complete
   (global as any).__homebot_ipc_registered = true;
   if (isDevelopment) {

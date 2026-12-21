@@ -1942,6 +1942,9 @@ export function detectToolCategories(message: string): string[] {
   if (/\b(hardware|gpu|vram|specs|nvenc|cpu\s+usage|optimize\s+settings|failover|fallback|backup\s+ai|ai\s+providers?)\b/.test(m)) {
     cats.add('system');
   }
+  if (/\b(projects|aden[- ]?hub|orchestrat(?:e|es|ed|ing|ion|or)|waiting\s+on\s+(?:me|aden)|portfolio|all\s+my\s+(?:projects|repos)|project\s+(?:status|dashboard|briefing|map|overview|hub)|standup|blockers?)\b/.test(m)) {
+    cats.add('projects');
+  }
   if (/\b(document|pdf|docx?|summarize|parse|rag|index)\b/.test(m)) cats.add('document');
   if (/\b(image|picture|photo|draw|generate|paint|vision|screenshot|describe)\b/.test(m)) cats.add('vision');
   // "screenshot" is the most specific word a user can type for the screenshot

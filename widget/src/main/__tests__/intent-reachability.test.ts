@@ -140,6 +140,9 @@ const CASES: Array<{ prompt: string; needsOneOf: string[] }> = [
   { prompt: 'make it in the media studio',
     needsOneOf: ['media_create_job', 'media_list_jobs'] },
 
+  { prompt: 'show me an overview of all my projects',
+    needsOneOf: ['projects_overview'] },
+
   // Web.
   { prompt: 'search the web for the latest on the election',
     needsOneOf: ['web_search'] },
