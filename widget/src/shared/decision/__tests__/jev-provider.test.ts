@@ -53,10 +53,18 @@ describe('JevDecisionProvider', () => {
     expect(url).toBe('https://mock.invalid/v1/systemone');
     expect(init.method).toBe('POST');
     expect(init.headers.Authorization).toBe('Bearer test-key');
+    expect(init.headers['TypeSafe-Danger-Zone-Images']).toBe('true');
     const sent = JSON.parse(init.body);
     expect(sent.model).toBe('jev-latest');
     expect(sent.state).toEqual({ text: 'rain?' });
     expect(sent.questions[0].keywords).toBeUndefined(); // local hints stay local
+  });
+
+  it('omits TypeSafe-Danger-Zone-Images header when enableImages is false', async () => {
+    const f = mockFetch(async () => ({ ok: true, status: 200, json: async () => okBody }));
+    const p = new JevDecisionProvider({ apiKey: 'test-key', fetch: f, enableImages: false });
+    await p.decide({ text: 'rain?' }, questions);
+    expect(f.mock.calls[0][1].headers['TypeSafe-Danger-Zone-Images']).toBeUndefined();
   });
 
   it('maps HTTP errors, network errors and bad bodies to typed errors', async () => {

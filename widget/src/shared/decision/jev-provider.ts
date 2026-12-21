@@ -26,6 +26,8 @@ export interface JevProviderOptions {
   baseUrl?: string;
   model?: string;
   timeoutMs?: number;
+  /** Sends `TypeSafe-Danger-Zone-Images: true` to enable multimodal images & Box questions (default true). */
+  enableImages?: boolean;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -39,6 +41,7 @@ export class JevDecisionProvider implements DecisionProvider {
   private readonly baseUrl: string;
   private readonly model: string;
   private readonly timeoutMs: number;
+  private readonly enableImages: boolean;
 
   constructor(opts: JevProviderOptions = {}) {
     const env = opts.env ?? (typeof process !== 'undefined' ? process.env : {});
@@ -48,6 +51,7 @@ export class JevDecisionProvider implements DecisionProvider {
     this.baseUrl = (opts.baseUrl ?? JEV_DEFAULT_BASE_URL).replace(/\/+$/, '');
     this.model = opts.model ?? JEV_DEFAULT_MODEL;
     this.timeoutMs = opts.timeoutMs ?? JEV_DEFAULT_TIMEOUT_MS;
+    this.enableImages = opts.enableImages ?? true;
   }
 
   /** True when a key is present; the provider is otherwise disabled. */
@@ -65,9 +69,16 @@ export class JevDecisionProvider implements DecisionProvider {
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     let res: Response;
     try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${this.apiKey}`,
+      };
+      if (this.enableImages) {
+        headers['TypeSafe-Danger-Zone-Images'] = 'true';
+      }
       res = await this.fetchImpl(`${this.baseUrl}/v1/systemone`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.apiKey}` },
+        headers,
         // Local-only hints (keywords) never leave the machine.
         body: JSON.stringify({
           model: this.model,
