@@ -3327,6 +3327,152 @@ EXAMPLE FORMAT:
     },
   );
 
+  // ---- Hardwood Breakdown — Native NBA 3D Studio ----
+  const safeNbaProjectRoot = (raw?: string): string | undefined => {
+    if (!raw || typeof raw !== 'string' || !raw.trim()) return undefined;
+    const check = resolveWithinHome(raw.trim());
+    if ('error' in check) {
+      throw new Error(check.error);
+    }
+    return check.resolved;
+  };
+
+  ipcMain.handle('homebot:nba-studio:state', async (_e, projectRoot?: string) => {
+    try {
+      const { getNbaStudioState } = await import('./nba-studio');
+      const state = getNbaStudioState(safeNbaProjectRoot(projectRoot));
+      return { ok: true, state };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Could not load NBA Studio state.' };
+    }
+  });
+
+  ipcMain.handle(
+    'homebot:nba-studio:assign-clip',
+    async (
+      _e,
+      args: { episodeId: string; slotId: string; sourceVideoPath: string; projectRoot?: string },
+    ) => {
+      try {
+        const { assignNbaClipSlot } = await import('./nba-studio');
+        return assignNbaClipSlot(
+          String(args?.episodeId || ''),
+          String(args?.slotId || ''),
+          String(args?.sourceVideoPath || ''),
+          safeNbaProjectRoot(args?.projectRoot),
+        );
+      } catch (error: any) {
+        return { ok: false, error: error?.message || 'Could not upload NBA clip.' };
+      }
+    },
+  );
+
+  ipcMain.handle(
+    'homebot:nba-studio:remove-clip',
+    async (_e, args: { episodeId: string; slotId: string; projectRoot?: string }) => {
+      try {
+        const { removeNbaClipSlot } = await import('./nba-studio');
+        return removeNbaClipSlot(
+          String(args?.episodeId || ''),
+          String(args?.slotId || ''),
+          safeNbaProjectRoot(args?.projectRoot),
+        );
+      } catch (error: any) {
+        return { ok: false, removed: false, error: error?.message || 'Could not remove NBA clip.' };
+      }
+    },
+  );
+
+  ipcMain.handle(
+    'homebot:nba-studio:render-episode',
+    async (_e, req: import('../shared/nba-studio').NbaRenderRequest, projectRoot?: string) => {
+      try {
+        const { renderNbaEpisode } = await import('./nba-studio');
+        return await renderNbaEpisode(req, safeNbaProjectRoot(projectRoot));
+      } catch (error: any) {
+        return { ok: false, error: error?.message || 'Could not render NBA 3D episode.' };
+      }
+    },
+  );
+
+  ipcMain.handle(
+    'homebot:nba-studio:quick-overlay',
+    async (
+      _e,
+      opts: import('../shared/nba-studio').NbaQuickOverlayRequest,
+      projectRoot?: string,
+    ) => {
+      try {
+        const { renderNbaQuickOverlay } = await import('./nba-studio');
+        return await renderNbaQuickOverlay(opts, safeNbaProjectRoot(projectRoot));
+      } catch (error: any) {
+        return { ok: false, error: error?.message || 'Could not render quick NBA overlay.' };
+      }
+    },
+  );
+
+  ipcMain.handle('homebot:nba-studio:open-output-folder', async (_e, projectRoot?: string) => {
+    try {
+      const { resolveNbaStudioRoot } = await import('./nba-studio');
+      const root = resolveNbaStudioRoot(safeNbaProjectRoot(projectRoot));
+      if (!fs.existsSync(root)) {
+        return { ok: false, error: `Project folder not found: ${root}` };
+      }
+      const outDir = path.join(root, 'outputs');
+      if (!fs.existsSync(outDir)) {
+        fs.mkdirSync(outDir, { recursive: true });
+      }
+      const errMsg = await shell.openPath(outDir);
+      if (errMsg) {
+        return { ok: false, error: errMsg };
+      }
+      return { ok: true, path: outDir };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Could not open NBA Studio output folder.' };
+    }
+  });
+
+  ipcMain.handle(
+    'homebot:nba-studio:command',
+    async (
+      _e,
+      args: {
+        command: string;
+        options?: import('../shared/nba-studio').NbaStudioCommandOptions;
+      },
+    ) => {
+      try {
+        const { runNbaStudioCommand } = await import('./nba-studio');
+        return await runNbaStudioCommand(String(args?.command || ''), args?.options);
+      } catch (error: any) {
+        return { ok: false, error: error?.message || 'Failed to run NBA Studio command.' };
+      }
+    },
+  );
+
+  ipcMain.handle(
+    'homebot:nba-studio:generate-today',
+    async (_e, options?: import('../shared/nba-studio').NbaStudioCommandOptions) => {
+      try {
+        const { generateTodayNbaShow } = await import('./nba-studio');
+        return await generateTodayNbaShow(options);
+      } catch (error: any) {
+        return { ok: false, error: error?.message || "Failed to generate today's NBA show." };
+      }
+    },
+  );
+
+  ipcMain.handle('homebot:nba-studio:open-dashboard', async (_e, apiUrl?: string) => {
+    try {
+      const { resolveNbaStudioApiUrl } = await import('./nba-studio');
+      const url = resolveNbaStudioApiUrl(apiUrl);
+      await shell.openExternal(url);
+      return { ok: true, url };
+    } catch (error: any) {
+      return { ok: false, error: error?.message || 'Could not open NBA Studio Dashboard.' };
+    }
+  });
+
   // ---- Smart AI Auto-Failover & Speed Guard ----
   ipcMain.handle('homebot:failover:status', async () => {
     try {

@@ -715,6 +715,57 @@ export interface ElectronAPI {
     input: import('./youtube-packaging').YouTubePackageInput,
   ) => Promise<{ ok: boolean; result?: import('./youtube-packaging').YouTubePackageResult; error?: string }>;
   pickVideoFile?: () => Promise<{ ok: boolean; cancelled?: boolean; filePath?: string; error?: string }>;
+  nbaStudioState?: (projectRoot?: string) => Promise<{
+    ok: boolean;
+    state?: import('./nba-studio').NbaStudioState;
+    error?: string;
+  }>;
+  nbaStudioAssignClip?: (args: {
+    episodeId: string;
+    slotId: string;
+    sourceVideoPath: string;
+    projectRoot?: string;
+  }) => Promise<{
+    ok: boolean;
+    slot?: import('./nba-studio').NbaClipSlot;
+    clipsDir?: string;
+    error?: string;
+  }>;
+  nbaStudioRemoveClip?: (args: {
+    episodeId: string;
+    slotId: string;
+    projectRoot?: string;
+  }) => Promise<{
+    ok: boolean;
+    removed?: boolean;
+    slot?: import('./nba-studio').NbaClipSlot;
+    error?: string;
+  }>;
+  nbaStudioRenderEpisode?: (
+    req: import('./nba-studio').NbaRenderRequest,
+    projectRoot?: string,
+  ) => Promise<import('./nba-studio').NbaRenderResult>;
+  nbaStudioQuickOverlay?: (
+    opts: import('./nba-studio').NbaQuickOverlayRequest,
+    projectRoot?: string,
+  ) => Promise<import('./nba-studio').NbaQuickOverlayResult>;
+  nbaStudioOpenOutputFolder?: (projectRoot?: string) => Promise<{
+    ok: boolean;
+    path?: string;
+    error?: string;
+  }>;
+  nbaStudioCommand?: (
+    command: string,
+    options?: import('./nba-studio').NbaStudioCommandOptions,
+  ) => Promise<import('./nba-studio').NbaStudioCommandResult>;
+  nbaStudioGenerateToday?: (
+    options?: import('./nba-studio').NbaStudioCommandOptions,
+  ) => Promise<import('./nba-studio').NbaStudioCommandResult>;
+  nbaStudioOpenDashboard?: (apiUrl?: string) => Promise<{
+    ok: boolean;
+    url?: string;
+    error?: string;
+  }>;
   mediaParseFeed?: (url: string) => Promise<{
     ok: boolean;
     feed?: {

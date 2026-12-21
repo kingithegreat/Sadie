@@ -968,6 +968,38 @@ const electronAPI: ElectronAPI = {
   packagingGenerate: async (input: import('../shared/youtube-packaging').YouTubePackageInput) =>
     ipcRenderer.invoke('homebot:packaging:generate', input),
   pickVideoFile: async () => ipcRenderer.invoke('homebot:media:pick-video'),
+  nbaStudioState: async (projectRoot?: string) =>
+    ipcRenderer.invoke('homebot:nba-studio:state', projectRoot),
+  nbaStudioAssignClip: async (args: {
+    episodeId: string;
+    slotId: string;
+    sourceVideoPath: string;
+    projectRoot?: string;
+  }) => ipcRenderer.invoke('homebot:nba-studio:assign-clip', args),
+  nbaStudioRemoveClip: async (args: {
+    episodeId: string;
+    slotId: string;
+    projectRoot?: string;
+  }) => ipcRenderer.invoke('homebot:nba-studio:remove-clip', args),
+  nbaStudioRenderEpisode: async (
+    req: import('../shared/nba-studio').NbaRenderRequest,
+    projectRoot?: string,
+  ) => ipcRenderer.invoke('homebot:nba-studio:render-episode', req, projectRoot),
+  nbaStudioQuickOverlay: async (
+    opts: import('../shared/nba-studio').NbaQuickOverlayRequest,
+    projectRoot?: string,
+  ) => ipcRenderer.invoke('homebot:nba-studio:quick-overlay', opts, projectRoot),
+  nbaStudioOpenOutputFolder: async (projectRoot?: string) =>
+    ipcRenderer.invoke('homebot:nba-studio:open-output-folder', projectRoot),
+  nbaStudioCommand: async (
+    command: string,
+    options?: import('../shared/nba-studio').NbaStudioCommandOptions,
+  ) => ipcRenderer.invoke('homebot:nba-studio:command', { command, options }),
+  nbaStudioGenerateToday: async (
+    options?: import('../shared/nba-studio').NbaStudioCommandOptions,
+  ) => ipcRenderer.invoke('homebot:nba-studio:generate-today', options),
+  nbaStudioOpenDashboard: async (apiUrl?: string) =>
+    ipcRenderer.invoke('homebot:nba-studio:open-dashboard', apiUrl),
   mediaParseFeed: async (url: string) => ipcRenderer.invoke('homebot:media:parse-feed', url),
   mediaCreate: async (input: { title: string; format?: 'short' | 'long'; brief?: string; burnSubtitles?: boolean; outputSpec?: StudioOutputSpec }) =>
     ipcRenderer.invoke('homebot:media:create', input),

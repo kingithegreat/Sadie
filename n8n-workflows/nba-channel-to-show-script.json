@@ -1,0 +1,106 @@
+{
+  "name": "NBA Channel Latest -> Show Script (Local Ollama)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "nba-schedule-trigger",
+      "name": "Daily NBA Check",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCWJ2lWNubArHWmf3FIHbfcQ"
+      },
+      "id": "nba-rss-read",
+      "name": "Fetch NBA YouTube RSS",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.1,
+      "position": [440, 300],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all().slice(0, 6).map(i => ({\n  title: i.json.title || '',\n  link: i.json.link || '',\n  pubDate: i.json.pubDate || i.json.isoDate || ''\n}));\nconst recap = items.find(v => /nightly recap|game recap|top 10/i.test(v.title)) || items[0];\nconst listText = items.map((v, idx) => `${idx + 1}. ${v.title} (${v.pubDate}) - ${v.link}`).join('\\n');\nconst prompt = `You are the head writer for an energetic, fast-paced YouTube NBA Show.\\n\\nLatest official NBA YouTube uploads:\\n${listText}\\n\\nLead story: ${recap?.title || 'Latest NBA Action'}\\n\\nCRITICAL RULES:\\n- Use ONLY teams, players, matchups, and stats explicitly mentioned in the upload titles above. Do NOT invent scores, stats, or players not listed above.\\n- Write a complete, ready-to-read 2-to-3-minute spoken broadcast script with crisp natural voiceover lines (no robotic filler).\\n- Include these exact Suno audio production cues in brackets ONLY where specified (never repeat an SFX tag twice in a row, and put NO SFX tags in Section 6):\\n  - Section 2 start: [OPENING JINGLE: nba_show_open_jingle.mp3 | 0:00-0:08 FULL] then [MUSIC BED: nba_show_open_jingle.mp3 | DUCK -16dB UNDER VOICE]\\n  - Between segments in Sections 3 & 4 (once per transition): [SFX: BASKETBALL SWISH / TRANSITION STING]\\n  - Section 5 end: [OUTRO JINGLE: nba_show_open_jingle.mp3 | SWELL TO FULL 0:08]\\n\\nFORMAT:\\n## 1. Cold Open Hook (10s)\\n## 2. Intro & Opening Jingle\\n## 3. Top Headlines & Matchups (3 punchy segments based ONLY on the uploads above)\\n## 4. Play / Storyline of the Night\\n## 5. Fast Outro & Subscribe CTA\\n## 6. 3 High-CTR YouTube Title Ideas (numbered 1-3, no SFX tags)`;\nreturn [{ json: { date: new Date().toISOString().slice(0, 10), leadTitle: recap?.title || 'NBA Recap', leadLink: recap?.link || '', prompt } }];"
+      },
+      "id": "nba-build-prompt",
+      "name": "Build Script Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'qwen2.5:3b', prompt: $json.prompt, stream: false, options: { temperature: 0.6, num_predict: 1200 } }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "nba-ollama-script",
+      "name": "Write Script (Local Ollama qwen2.5:3b)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const meta = $('Build Script Prompt').first().json;\nconst script = ($input.first().json.response || '').trim();\nconst md = `# NBA Show Script — ${meta.date}\\n\\n**Lead Source:** [${meta.leadTitle}](${meta.leadLink})\\n**Suno Opening Jingle & Hype Bed:**\\n- Take 1 (30s): https://suno.com/song/3d6b1a6e-f256-42d5-94df-c9c3e2cd91b0\\n- Take 2 (25s): https://suno.com/song/c2c10344-603a-4ce7-9682-ec5f2977d186\\n- Local audio path: \\`C:\\\\Users\\\\adenk\\\\Desktop\\\\NBA_Show_Scripts\\\\audio\\\\nba_show_open_jingle.mp3\\`\\n\\n---\\n\\n${script}\\n`;\nreturn [{ json: { filename: `nba_show_script_${meta.date}.md`, markdown: md }, binary: { data: { data: Buffer.from(md, 'utf8').toString('base64'), mimeType: 'text/markdown', fileName: `nba_show_script_${meta.date}.md` } } }];"
+      },
+      "id": "nba-format-md",
+      "name": "Format Markdown File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 300]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=./NBA_Show_Scripts/{{ $json.filename }}",
+        "dataPropertyName": "data"
+      },
+      "id": "nba-save-script",
+      "name": "Save Script to NBA_Show_Scripts",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [1380, 300]
+    }
+  ],
+  "connections": {
+    "Daily NBA Check": {
+      "main": [[{ "node": "Fetch NBA YouTube RSS", "type": "main", "index": 0 }]]
+    },
+    "Fetch NBA YouTube RSS": {
+      "main": [[{ "node": "Build Script Prompt", "type": "main", "index": 0 }]]
+    },
+    "Build Script Prompt": {
+      "main": [[{ "node": "Write Script (Local Ollama qwen2.5:3b)", "type": "main", "index": 0 }]]
+    },
+    "Write Script (Local Ollama qwen2.5:3b)": {
+      "main": [[{ "node": "Format Markdown File", "type": "main", "index": 0 }]]
+    },
+    "Format Markdown File": {
+      "main": [[{ "node": "Save Script to NBA_Show_Scripts", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "versionId": "bbe2a7ff-98b8-4198-ae25-a4f7537aded3",
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
