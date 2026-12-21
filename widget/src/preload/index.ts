@@ -1285,6 +1285,18 @@ const electronAPI: ElectronAPI = {
     ipcRenderer.invoke(ALLOWED_CHANNELS.MEDIA_TRIM_CLIP, args),
   mediaSpliceVideo: async (args: { clips: string[]; outputPath: string }) =>
     ipcRenderer.invoke(ALLOWED_CHANNELS.MEDIA_SPLICE_VIDEO, args),
+
+  // Multi-Project Orchestrator (aden-hub/projects.yaml)
+  projectsSnapshot: async (opts?: { probeHealth?: boolean }) =>
+    ipcRenderer.invoke('homebot:projects:snapshot', opts),
+  projectsUpdate: async (args: { query: string; patch: any }) =>
+    ipcRenderer.invoke('homebot:projects:update', args),
+  projectsAdd: async (input: any) =>
+    ipcRenderer.invoke('homebot:projects:add', input),
+  projectsDispatch: async (args: { action: string; project?: string }) =>
+    ipcRenderer.invoke('homebot:projects:dispatch', args),
+  projectsBriefing: async () =>
+    ipcRenderer.invoke('homebot:projects:briefing'),
 };
 
 // Expose the API to the renderer process. Cast to the canonical ElectronAPI to ensure type alignment.

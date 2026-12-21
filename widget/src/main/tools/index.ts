@@ -68,6 +68,7 @@ import { hardwareToolDefs, hardwareToolHandlers } from './hardware';
 import { clipToolDefs, clipToolHandlers } from './clips';
 import { failoverToolDefs, failoverToolHandlers } from './failover';
 import { packagingToolDefs, packagingToolHandlers } from './packaging';
+import { projectToolDefs, projectToolHandlers } from './projects';
 import { browserControlToolDefs, browserControlToolHandlers } from './browser-control';
 import { initializeBundledModules } from '../modules/bundled';
 import { initializeMcpServers, seedMcpDefaults, discoverExternalMcpServers } from '../mcp-client';
@@ -296,6 +297,12 @@ const QUERY_SYNONYMS: Record<string, string[]> = {
   thumbnail: ['youtube', 'package', 'media'],
   chapters: ['youtube', 'package', 'media'],
   packaging: ['youtube', 'package', 'media'],
+  projects: ['projects', 'overview', 'briefing'],
+  orchestrate: ['projects', 'overview', 'dispatch'],
+  portfolio: ['projects', 'overview', 'briefing'],
+  standup: ['projects', 'briefing'],
+  blocker: ['projects', 'inspect', 'briefing'],
+  blockers: ['projects', 'overview', 'briefing'],
 
   // Verbs for starting something. Every entry above maps a noun to a domain;
   // none mapped the words people actually use to BEGIN a thing, and tool names
@@ -1195,6 +1202,12 @@ export function initializeTools(force = false): void {
   // Register One-Click YouTube Packaging & Thumbnail tool
   for (const def of packagingToolDefs) {
     const handler = packagingToolHandlers[def.name];
+    if (handler) registerTool(def.name, def, handler);
+  }
+
+  // Register Multi-Project Orchestrator tools (aden-hub/projects.yaml)
+  for (const def of projectToolDefs) {
+    const handler = projectToolHandlers[def.name];
     if (handler) registerTool(def.name, def, handler);
   }
 

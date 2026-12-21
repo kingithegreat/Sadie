@@ -1028,7 +1028,7 @@ artwork retain their existing behavior.
 > IPC lists resolve literal channels and constant bindings without executing code.
 > Dynamically computed registration names require runtime inspection.
 
-**Preload methods (337)** — `window.electron`
+**Preload methods (333)** — `window.electron`
 
 ```
 addFeed                             addMessage                          automationCredentialDelete          automationCredentialSave
@@ -1070,21 +1070,20 @@ mediaStoryboardCreate               mediaStoryboardFrameProviders       mediaSto
 mediaStoryboardGet                  mediaStoryboardList                 mediaStoryboardRender               mediaStoryboardSave
 mediaStoryboardSaveScript           mediaStoryboardSetFrameProvider     mediaStoryboardSetShotImage         mediaStoryboardSetVideoModel
 mediaTrimClip                       minimizeWindow                      moduleList                          moduleSetEnabled
-musicEngineStatus                   musicGenerate                       musicPlayTrack                      nbaStudioAssignClip
-nbaStudioCommand                    nbaStudioGenerateToday              nbaStudioOpenDashboard              nbaStudioOpenOutputFolder
-nbaStudioQuickOverlay               nbaStudioRemoveClip                 nbaStudioRenderEpisode              nbaStudioState
-onAssistantToolActivity             onBatchSummary                      onBrowserState                      onConfigRecovered
-onConfirmationRequest               onConversationCompacted             onHardwareProfileApplied            onHideWindow
-onMediaAncientPathwaysProgress      onMediaFfmpegProgress               onMessage                           onModelFallback
-onModulesChanged                    onNavigate                          onOllamaDownloadProgress            onOllamaStatus
-onPermissionRequest                 onProactiveBriefing                 onPullModelProgress                 onReminderFired
-onSdCppSetupProgress                onShowWindow                        onStreamChunk                       onStreamEnd
-onStreamError                       onSupervisorStatus                  onTerminalExit                      onTerminalOutput
-onTitleUpdated                      onUpdateAvailable                   onUpdateDownloaded                  onUpdateProgress
-onVoiceWake                         onWhisperProgress                   onWidgetModeChanged                 onWorkspaceTaskEvent
-onWorkspaceTerminalEvent            openExternalUrl                     openFile                            packagingGenerate
-parseDocument                       pickVideoFile                       projectDashboardGet                 projectDashboardRefresh
-projectDashboardSaveSettings        pullModel                           pullModelStream                     radioStationOpen
+musicEngineStatus                   musicGenerate                       musicPlayTrack                      onAssistantToolActivity
+onBatchSummary                      onBrowserState                      onConfigRecovered                   onConfirmationRequest
+onConversationCompacted             onHardwareProfileApplied            onHideWindow                        onMediaAncientPathwaysProgress
+onMediaFfmpegProgress               onMessage                           onModelFallback                     onModulesChanged
+onNavigate                          onOllamaDownloadProgress            onOllamaStatus                      onPermissionRequest
+onProactiveBriefing                 onPullModelProgress                 onReminderFired                     onSdCppSetupProgress
+onShowWindow                        onStreamChunk                       onStreamEnd                         onStreamError
+onSupervisorStatus                  onTerminalExit                      onTerminalOutput                    onTitleUpdated
+onUpdateAvailable                   onUpdateDownloaded                  onUpdateProgress                    onVoiceWake
+onWhisperProgress                   onWidgetModeChanged                 onWorkspaceTaskEvent                onWorkspaceTerminalEvent
+openExternalUrl                     openFile                            packagingGenerate                   parseDocument
+pickVideoFile                       projectDashboardGet                 projectDashboardRefresh             projectDashboardSaveSettings
+projectsAdd                         projectsBriefing                    projectsDispatch                    projectsSnapshot
+projectsUpdate                      pullModel                           pullModelStream                     radioStationOpen
 radioStationStart                   radioStationStatus                  radioStationStop                    ragClear
 ragIndex                            ragList                             readConsentLog                      readDebugLogs
 readPermissionAudit                 readTelemetryEvents                 removeFeed                          removeHideWindowListener
@@ -1118,7 +1117,7 @@ youtubeConnectionStatus             youtubeImportCredentials            youtubeR
 youtubeUpload
 ```
 
-**IPC channels, renderer → main (304)**
+**IPC channels, renderer → main (300)**
 
 ```
 homebot:__e2e_get_router_logs                   homebot:__e2e_invoke_tool_batch
@@ -1207,17 +1206,15 @@ homebot:media:youtube:status                    homebot:media:youtube:upload
 homebot:message                                 homebot:modules:list
 homebot:modules:set-enabled                     homebot:music:generate
 homebot:music:play                              homebot:music:status
-homebot:n8n-test-connection                     homebot:nba-studio:assign-clip
-homebot:nba-studio:command                      homebot:nba-studio:generate-today
-homebot:nba-studio:open-dashboard               homebot:nba-studio:open-output-folder
-homebot:nba-studio:quick-overlay                homebot:nba-studio:remove-clip
-homebot:nba-studio:render-episode               homebot:nba-studio:state
-homebot:open-browse                             homebot:open-external-url
-homebot:open-file                               homebot:open-web-service
-homebot:packaging:generate                      homebot:parse-document
-homebot:permission-response                     homebot:problem-report:create
-homebot:problem-report:show                     homebot:project-dashboard-get
-homebot:project-dashboard-refresh               homebot:project-dashboard-save-settings
+homebot:n8n-test-connection                     homebot:open-browse
+homebot:open-external-url                       homebot:open-file
+homebot:open-web-service                        homebot:packaging:generate
+homebot:parse-document                          homebot:permission-response
+homebot:problem-report:create                   homebot:problem-report:show
+homebot:project-dashboard-get                   homebot:project-dashboard-refresh
+homebot:project-dashboard-save-settings         homebot:projects:add
+homebot:projects:briefing                       homebot:projects:dispatch
+homebot:projects:snapshot                       homebot:projects:update
 homebot:pull-model                              homebot:pull-model-stream
 homebot:radio:open                              homebot:radio:start
 homebot:radio:status                            homebot:radio:stop
